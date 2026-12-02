@@ -1,5 +1,5 @@
-import { Alert, Badge, Group, Loader, Stack, Table, Text } from '@mantine/core'
-import { mdiAlertCircleOutline, mdiGamepadVariantOutline } from '@mdi/js'
+import { ActionIcon, Alert, Badge, Group, Loader, Stack, Table, Text, Tooltip } from '@mantine/core'
+import { mdiAlertCircleOutline, mdiGamepadVariantOutline, mdiOpenInNew } from '@mdi/js'
 import { Icon } from '@mdi/react'
 import dayjs from 'dayjs'
 import { FC } from 'react'
@@ -56,6 +56,20 @@ export const KoHGameChallengePanel: FC<KoHGameChallengePanelProps> = ({ gameId, 
             value={isProxy ? getProxyUrl(data.entry, false) : data.entry}
             tooltip={t('game.content.koh.copy_target')}
           />
+          {!isProxy && (
+            <Tooltip label={t('challenge.content.instance.open.web')}>
+              <ActionIcon
+                component="a"
+                href={`http://${data.entry}`}
+                target="_blank"
+                rel="noreferrer"
+                size="sm"
+                variant="subtle"
+              >
+                <Icon path={mdiOpenInNew} size={0.75} />
+              </ActionIcon>
+            </Tooltip>
+          )}
         </Group>
       ) : (
         <Alert icon={<Icon path={mdiAlertCircleOutline} size={0.9} />} color="orange" variant="light" p="xs">
