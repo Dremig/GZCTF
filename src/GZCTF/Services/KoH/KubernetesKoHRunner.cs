@@ -1,18 +1,93 @@
 using System.Net.WebSockets;
 using System.Text;
+using GZCTF.Models.Internal;
 using GZCTF.Services.Container.Provider;
 using k8s;
 using k8s.Autorest;
 using k8s.Models;
+using Microsoft.Extensions.Options;
 using static GZCTF.Services.KoH.KoHRunnerConstants;
 
 namespace GZCTF.Services.KoH;
 
 public sealed class KubernetesKoHRunner(
     IContainerProvider<Kubernetes, KubernetesMetadata> provider,
-    ILogger<KubernetesKoHRunner> logger) : IKoHRunner
+    ILogger<KubernetesKoHRunner> logger,
+    IOptions<KoHGameConfig> gameOptions) : IKoHRunner
 {
     private string Namespace => provider.GetMetadata().Config.Namespace;
+
+    public async Task<KoHGameResources> PrepareGameAsync(Guid runId, string reporterToken, int storageLimit,
+        CancellationToken token)
+    {
+        var secretName = KoHRunnerConstants.GameSecretName(runId);
+        var volumeName = KoHRunnerConstants.GameVolumeName(runId);
+        var client = provider.GetProvider();
+
+        var secret = new V1Secret
+        {
+            Metadata = new() { Name = secretName, NamespaceProperty = Namespace },
+            Type = "Opaque",
+            StringData = new Dictionary<string, string>
+            {
+                [KoHRunnerConstants.GameReporterSecretKey] = reporterToken
+            }
+        };
+
+        try
+        {
+            var current = await client.CoreV1.ReadNamespacedSecretAsync(secretName, Namespace,
+                cancellationToken: token);
+            current.StringData = secret.StringData;
+            current.Data = null;
+            await client.CoreV1.ReplaceNamespacedSecretAsync(current, secretName, Namespace,
+                cancellationToken: token);
+        }
+        catch (HttpOperationException e) when (e.Response?.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            await client.CoreV1.CreateNamespacedSecretAsync(secret, Namespace, cancellationToken: token);
+        }
+
+        try
+        {
+            await client.CoreV1.ReadNamespacedPersistentVolumeClaimAsync(volumeName, Namespace,
+                cancellationToken: token);
+        }
+        catch (HttpOperationException e) when (e.Response?.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            await client.CoreV1.CreateNamespacedPersistentVolumeClaimAsync(new()
+            {
+                Metadata = new() { Name = volumeName, NamespaceProperty = Namespace },
+                Spec = new()
+                {
+                    AccessModes = ["ReadWriteOnce"],
+                    StorageClassName = gameOptions.Value.StorageClassName,
+                    Resources = new()
+                    {
+                        Requests = new Dictionary<string, ResourceQuantity>
+                        {
+                            ["storage"] = new($"{Math.Max(1, storageLimit)}Mi")
+                        }
+                    }
+                }
+            }, Namespace, cancellationToken: token);
+        }
+
+        return new(secretName, volumeName, KoHRunnerConstants.GameDataPath, NetworkMode.Isolated);
+    }
+
+    public async Task DeleteGameCredentialAsync(Guid runId, CancellationToken token)
+    {
+        try
+        {
+            await provider.GetProvider().CoreV1.DeleteNamespacedSecretAsync(
+                KoHRunnerConstants.GameSecretName(runId), Namespace, cancellationToken: token);
+        }
+        catch (HttpOperationException e) when (e.Response?.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            // The credential is already absent.
+        }
+    }
 
     public async Task<bool> IsRunningAsync(string containerId, CancellationToken token)
     {

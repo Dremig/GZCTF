@@ -8,6 +8,7 @@ using GZCTF.Models.Request.Info;
 using GZCTF.Repositories.Interface;
 using GZCTF.Services.Cache;
 using GZCTF.Services.Container.Manager;
+using GZCTF.Services.KoH;
 using GZCTF.Services.Transfer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -41,6 +42,7 @@ public class EditController(
     GameImportService importService,
     IDivisionRepository divisionRepository,
     IKoHRepository kohRepository,
+    IKoHGameService kohGameService,
     IStringLocalizer<Program> localizer) : Controller
 {
     /// <summary>
@@ -202,6 +204,78 @@ public class EditController(
                 StatusCodes.Status404NotFound));
 
         return Ok(await kohRepository.GetAdminState(game, token));
+    }
+
+    /// <summary>
+    /// Gets Game runs and report versions for a KoH challenge.
+    /// </summary>
+    [HttpGet("Games/{id:int}/Challenges/{cId:int}/KoH/Game")]
+    [ProducesResponseType(typeof(KoHGameAdminModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(RequestResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> KoHGameState([FromRoute] int id, [FromRoute] int cId, CancellationToken token)
+    {
+        if (await challengeRepository.GetChallenge(id, cId, token) is null)
+            return NotFound(new RequestResponse(localizer[nameof(Resources.Program.Challenge_NotFound)],
+                StatusCodes.Status404NotFound));
+
+        var result = await kohRepository.GetGameAdmin(cId, token);
+        return result is null
+            ? NotFound(new RequestResponse(localizer[nameof(Resources.Program.Challenge_NotFound)],
+                StatusCodes.Status404NotFound))
+            : Ok(result);
+    }
+
+    /// <summary>
+    /// Explicitly archives the current scoring run and starts a new one.
+    /// </summary>
+    [HttpPost("Games/{id:int}/Challenges/{cId:int}/KoH/Game/Run/Reset")]
+    [ProducesResponseType(typeof(KoHGameCredentialModel), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ResetKoHGameRun([FromRoute] int id, [FromRoute] int cId, CancellationToken token)
+    {
+        var challenge = await challengeRepository.GetChallenge(id, cId, token);
+        if (challenge is null || challenge.KoHMode != KoHMode.Game)
+            return NotFound(new RequestResponse(localizer[nameof(Resources.Program.Challenge_NotFound)],
+                StatusCodes.Status404NotFound));
+
+        var run = await kohGameService.ResetRunAsync(cId, token);
+        await cacheHelper.RemoveAsync(CacheKey.KoHScoreboard(id), token);
+        await cacheHelper.RemoveAsync(CacheKey.KoHTimeline(id), token);
+        return Ok(new KoHGameCredentialModel(run.Id, kohGameService.GetReporterToken(run)));
+    }
+
+    /// <summary>
+    /// Rotates the reporter credential and causes the runtime to be reinjected.
+    /// </summary>
+    [HttpPost("Games/{id:int}/Challenges/{cId:int}/KoH/Game/Reporter/Rotate")]
+    [ProducesResponseType(typeof(KoHGameCredentialModel), StatusCodes.Status200OK)]
+    public async Task<IActionResult> RotateKoHGameReporter([FromRoute] int id, [FromRoute] int cId,
+        CancellationToken token)
+    {
+        var challenge = await challengeRepository.GetChallenge(id, cId, token);
+        if (challenge is null || challenge.KoHMode != KoHMode.Game)
+            return NotFound(new RequestResponse(localizer[nameof(Resources.Program.Challenge_NotFound)],
+                StatusCodes.Status404NotFound));
+
+        var runId = challenge.CurrentKoHGameRunId ?? (await kohGameService.EnsureRunAsync(cId, token)).Id;
+        var reporter = await kohGameService.RotateReporterAsync(cId, token);
+        return Ok(new KoHGameCredentialModel(runId, reporter));
+    }
+
+    /// <summary>
+    /// Revokes the current reporter credential without deleting accepted scores.
+    /// </summary>
+    [HttpDelete("Games/{id:int}/Challenges/{cId:int}/KoH/Game/Reporter")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> RevokeKoHGameReporter([FromRoute] int id, [FromRoute] int cId,
+        CancellationToken token)
+    {
+        var challenge = await challengeRepository.GetChallenge(id, cId, token);
+        if (challenge is null || challenge.KoHMode != KoHMode.Game)
+            return NotFound(new RequestResponse(localizer[nameof(Resources.Program.Challenge_NotFound)],
+                StatusCodes.Status404NotFound));
+
+        await kohGameService.RevokeReporterAsync(cId, token);
+        return Ok();
     }
 
     /// <summary>
@@ -729,6 +803,20 @@ public class EditController(
         if (!string.IsNullOrWhiteSpace(model.FlagTemplate) && res.Type == ChallengeType.DynamicContainer &&
             !model.IsValidFlagTemplate())
             return BadRequest(new RequestResponse(localizer[nameof(Resources.Program.Challenge_FlagTooTrivial)]));
+
+        if (res.Type != ChallengeType.KingOfTheHill && model.KoHMode is not null)
+            return BadRequest(new RequestResponse(localizer[nameof(Resources.Program.KoHGame_InvalidConfiguration)]));
+
+        if (!await kohGameService.PrepareModeChangeAsync(res, model.KoHMode, token))
+            return BadRequest(new RequestResponse(localizer[nameof(Resources.Program.KoHGame_ModeHasHistory)]));
+
+        if (res.Type == ChallengeType.KingOfTheHill && (model.KoHMode ?? res.KoHMode) == KoHMode.Game &&
+            !KoHGameScoring.IsValidConfiguration(
+                model.KoHGameHighPoints ?? res.KoHGameHighPoints,
+                model.KoHGameLowPoints ?? res.KoHGameLowPoints,
+                model.KoHGameDecay ?? res.KoHGameDecay,
+                model.KoHGameRankLimit is 0 ? null : model.KoHGameRankLimit ?? res.KoHGameRankLimit))
+            return BadRequest(new RequestResponse(localizer[nameof(Resources.Program.KoHGame_InvalidConfiguration)]));
 
         res.Update(model);
 

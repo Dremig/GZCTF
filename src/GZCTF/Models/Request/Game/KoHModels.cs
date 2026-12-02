@@ -109,6 +109,11 @@ public partial class KoHScoreboardHill
 
     [Required]
     public ChallengeCategory Category { get; set; }
+
+    [Required]
+    public KoHMode KoHMode { get; set; }
+
+    public DateTimeOffset? LastReportAt { get; set; }
 }
 
 [MemoryPackable]
@@ -126,7 +131,7 @@ public partial class KoHTeamScoreRow
     public string? Division { get; set; }
 
     [Required]
-    public double Total { get; set; }
+    public decimal Total { get; set; }
 
     /// <summary>
     /// One entry per hill, in the same order as the board's hills
@@ -147,13 +152,13 @@ public partial class KoHHillScore
     /// Earned - Penalty
     /// </summary>
     [Required]
-    public double Points { get; set; }
+    public decimal Points { get; set; }
 
     [Required]
-    public double Earned { get; set; }
+    public decimal Earned { get; set; }
 
     [Required]
-    public double Penalty { get; set; }
+    public decimal Penalty { get; set; }
 
     [Required]
     public int TicksHeld { get; set; }
@@ -206,6 +211,9 @@ public class KoHAdminHillModel
     [Required]
     public bool IsEnabled { get; set; }
 
+    [Required]
+    public KoHMode KoHMode { get; set; }
+
     public string? ContainerIp { get; set; }
 
     public int? ContainerPort { get; set; }
@@ -227,6 +235,9 @@ public class KoHAdminHillModel
 [MemoryPackable]
 public partial class KoHTimelineModel
 {
+    [Required]
+    public string Scope { get; set; } = "Classic";
+
     [Required]
     public List<KoHTeamTimeline> Teams { get; set; } = [];
 }
@@ -256,5 +267,5 @@ public partial class KoHTimelinePoint
     public DateTimeOffset Time { get; set; }
 
     [Required]
-    public double Score { get; set; }
+    public decimal Score { get; set; }
 }

@@ -356,6 +356,7 @@ public class GameRepository(
                         Title = c.Title,
                         Category = c.Category,
                         Type = c.Type,
+                        KoHMode = c.KoHMode,
                         // A hill has no static score to show
                         Score = c.Type == ChallengeType.KingOfTheHill ? 0 : c.OriginalScore,
                         SolvedCount = 0,

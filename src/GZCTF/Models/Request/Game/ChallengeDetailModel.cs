@@ -42,6 +42,8 @@ public class ChallengeDetailModel
     /// </summary>
     public ChallengeType Type { get; set; } = ChallengeType.StaticAttachment;
 
+    public KoHMode KoHMode { get; set; }
+
     /// <summary>
     /// Flag context
     /// </summary>
@@ -73,6 +75,7 @@ public class ChallengeDetailModel
             Category = gameInstance.Challenge.Category,
             Title = gameInstance.Challenge.Title,
             Type = gameInstance.Challenge.Type,
+            KoHMode = gameInstance.Challenge.KoHMode,
             Limit = gameInstance.Challenge.SubmissionLimit,
             Deadline = gameInstance.Challenge.DeadlineUtc,
             Attempts = attemptCount,

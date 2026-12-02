@@ -1133,4 +1133,28 @@
   <data name="Model_PasskeyNameTooLong" xml:space="preserve">
     <value>Passkey name cannot exceed {1} characters</value>
   </data>
+  <data name="KoHGame_InvalidReporterToken" xml:space="preserve">
+    <value>The Game reporter credential is invalid or no longer belongs to the current run</value>
+  </data>
+  <data name="KoHGame_InvalidReport" xml:space="preserve">
+    <value>The Game result report is invalid</value>
+  </data>
+  <data name="KoHGame_TeamNotEligible" xml:space="preserve">
+    <value>The team is not eligible for this Game challenge</value>
+  </data>
+  <data name="KoHGame_OutsideScoringWindow" xml:space="preserve">
+    <value>New Game results are outside the scoring window</value>
+  </data>
+  <data name="KoHGame_RevisionConflict" xml:space="preserve">
+    <value>This settlement unit revision already contains different results</value>
+  </data>
+  <data name="KoHGame_StaleRevision" xml:space="preserve">
+    <value>A newer revision already exists for this settlement unit</value>
+  </data>
+  <data name="KoHGame_InvalidConfiguration" xml:space="preserve">
+    <value>The KoH Game scoring configuration is invalid</value>
+  </data>
+  <data name="KoHGame_ModeHasHistory" xml:space="preserve">
+    <value>A KoH challenge with historical results cannot change mode directly</value>
+  </data>
 </root>

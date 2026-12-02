@@ -1133,4 +1133,28 @@
   <data name="Model_PasskeyNameTooLong" xml:space="preserve">
     <value>通行密钥名称不能超过 {1} 个字符</value>
   </data>
+  <data name="KoHGame_InvalidReporterToken" xml:space="preserve">
+    <value>游戏上报凭据无效，或已不属于当前计分记录</value>
+  </data>
+  <data name="KoHGame_InvalidReport" xml:space="preserve">
+    <value>游戏结果上报无效</value>
+  </data>
+  <data name="KoHGame_TeamNotEligible" xml:space="preserve">
+    <value>队伍不具备此游戏题目的参赛资格</value>
+  </data>
+  <data name="KoHGame_OutsideScoringWindow" xml:space="preserve">
+    <value>当前不在新游戏结果的计分时间窗口内</value>
+  </data>
+  <data name="KoHGame_RevisionConflict" xml:space="preserve">
+    <value>该结算单元版本已保存不同的结果</value>
+  </data>
+  <data name="KoHGame_StaleRevision" xml:space="preserve">
+    <value>该结算单元已有更新版本</value>
+  </data>
+  <data name="KoHGame_InvalidConfiguration" xml:space="preserve">
+    <value>KoH Game 计分配置无效</value>
+  </data>
+  <data name="KoHGame_ModeHasHistory" xml:space="preserve">
+    <value>已有历史成绩的 KoH 题目不能直接切换模式</value>
+  </data>
 </root>

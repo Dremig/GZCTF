@@ -31,6 +31,8 @@ public class ChallengeInfoModel
     /// </summary>
     public ChallengeType Type { get; set; } = ChallengeType.StaticAttachment;
 
+    public KoHMode KoHMode { get; set; }
+
     /// <summary>
     /// Is the challenge enabled
     /// </summary>
@@ -63,6 +65,7 @@ public class ChallengeInfoModel
             Title = challenge.Title,
             Category = challenge.Category,
             Type = challenge.Type,
+            KoHMode = challenge.KoHMode,
             Score = challenge.OriginalScore, // This field should be updated with scoreboard
             MinScore = (int)Math.Floor(challenge.MinScoreRate * challenge.OriginalScore),
             OriginalScore = challenge.OriginalScore,

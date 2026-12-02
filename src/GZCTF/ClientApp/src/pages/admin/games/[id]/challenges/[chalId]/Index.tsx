@@ -26,6 +26,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { HintList } from '@Components/HintList'
 import { InstanceEntry } from '@Components/InstanceEntry'
 import { ChallengePreviewModal } from '@Components/admin/ChallengePreviewModal'
+import { KoHGameAdminPanel } from '@Components/admin/KoHGameAdminPanel'
 import { SwitchLabel } from '@Components/admin/SwitchLabel'
 import { WithChallengeEdit } from '@Components/admin/WithChallengeEdit'
 import { ScoreFunc } from '@Components/charts/ScoreFunc'
@@ -40,7 +41,15 @@ import {
 import { useEditChallenge, useEditChallenges } from '@Hooks/useEdit'
 import { useGame } from '@Hooks/useGame'
 import { useSyncOnChange } from '@Hooks/useSyncOnChange'
-import api, { ChallengeCategory, ChallengeType, ChallengeUpdateModel, NetworkMode } from '@Api'
+import api, {
+  ChallengeCategory,
+  ChallengeType,
+  ChallengeUpdateModel,
+  KoHGameResultType,
+  KoHGameSettlement,
+  KoHMode,
+  NetworkMode,
+} from '@Api'
 import misc from '@Styles/Misc.module.css'
 
 const GameChallengeEdit: FC = () => {
@@ -70,6 +79,7 @@ const GameChallengeEdit: FC = () => {
   const challengeTypeLabelMap = useChallengeTypeLabelMap()
   const challengeCategoryLabelMap = useChallengeCategoryLabelMap()
   const networkModeLabelMap = useNetworkModeMap()
+  const isKoHGame = type === ChallengeType.KingOfTheHill && challengeInfo.koHMode === KoHMode.Game
 
   const { t } = useTranslation()
 
@@ -466,13 +476,102 @@ const GameChallengeEdit: FC = () => {
           />
         )}
         {type === ChallengeType.KingOfTheHill && (
-          <TextInput
-            label={t('admin.content.games.challenges.koh_checker_image.label')}
-            description={t('admin.content.games.challenges.koh_checker_image.description')}
-            disabled={disabled}
-            value={challengeInfo.koHCheckerImage ?? ''}
-            onChange={(e) => setChallengeInfo({ ...challengeInfo, koHCheckerImage: e.target.value })}
-          />
+          <Stack gap="sm">
+            <Select
+              label={t('admin.content.games.challenges.koh_mode.label')}
+              value={challengeInfo.koHMode ?? KoHMode.Classic}
+              disabled={disabled}
+              data={[KoHMode.Classic, KoHMode.Game]}
+              onChange={(e) => setChallengeInfo({ ...challengeInfo, koHMode: (e ?? KoHMode.Classic) as KoHMode })}
+            />
+            {!isKoHGame ? (
+              <TextInput
+                label={t('admin.content.games.challenges.koh_checker_image.label')}
+                description={t('admin.content.games.challenges.koh_checker_image.description')}
+                disabled={disabled}
+                value={challengeInfo.koHCheckerImage ?? ''}
+                onChange={(e) => setChallengeInfo({ ...challengeInfo, koHCheckerImage: e.target.value })}
+              />
+            ) : (
+              <>
+                <Group grow>
+                  <Select
+                    label={t('admin.content.games.challenges.koh_game.result_type')}
+                    value={challengeInfo.koHGameResultType ?? KoHGameResultType.Rank}
+                    disabled={disabled}
+                    data={[KoHGameResultType.Rank, KoHGameResultType.Score]}
+                    onChange={(e) =>
+                      setChallengeInfo({
+                        ...challengeInfo,
+                        koHGameResultType: (e ?? KoHGameResultType.Rank) as KoHGameResultType,
+                      })
+                    }
+                  />
+                  <Select
+                    label={t('admin.content.games.challenges.koh_game.settlement')}
+                    value={challengeInfo.koHGameSettlement ?? KoHGameSettlement.Snapshot}
+                    disabled={disabled}
+                    data={[KoHGameSettlement.Snapshot, KoHGameSettlement.RoundSum]}
+                    onChange={(e) =>
+                      setChallengeInfo({
+                        ...challengeInfo,
+                        koHGameSettlement: (e ?? KoHGameSettlement.Snapshot) as KoHGameSettlement,
+                      })
+                    }
+                  />
+                </Group>
+                {challengeInfo.koHGameResultType !== KoHGameResultType.Score && (
+                  <Group grow align="flex-start">
+                    <NumberInput
+                      label="H"
+                      min={0}
+                      decimalScale={4}
+                      value={challengeInfo.koHGameHighPoints ?? 100}
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const number = getInputNumber(e, true)
+                        if (!isNaN(number)) setChallengeInfo({ ...challengeInfo, koHGameHighPoints: number })
+                      }}
+                    />
+                    <NumberInput
+                      label="L"
+                      min={0}
+                      decimalScale={4}
+                      value={challengeInfo.koHGameLowPoints ?? 0}
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const number = getInputNumber(e, true)
+                        if (!isNaN(number)) setChallengeInfo({ ...challengeInfo, koHGameLowPoints: number })
+                      }}
+                    />
+                    <NumberInput
+                      label="d"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      decimalScale={4}
+                      value={challengeInfo.koHGameDecay ?? 0.8}
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const number = getInputNumber(e, true)
+                        if (!isNaN(number)) setChallengeInfo({ ...challengeInfo, koHGameDecay: number })
+                      }}
+                    />
+                    <NumberInput
+                      label="K"
+                      min={0}
+                      value={challengeInfo.koHGameRankLimit ?? 0}
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const number = getInputNumber(e)
+                        if (!isNaN(number)) setChallengeInfo({ ...challengeInfo, koHGameRankLimit: number })
+                      }}
+                    />
+                  </Group>
+                )}
+              </>
+            )}
+          </Stack>
         )}
         {(type === ChallengeType.StaticContainer ||
           type === ChallengeType.DynamicContainer ||
@@ -507,7 +606,7 @@ const GameChallengeEdit: FC = () => {
                 <Button
                   miw="8rem"
                   color={challenge?.testContainer ? 'orange' : 'green'}
-                  disabled={disabled}
+                  disabled={disabled || isKoHGame}
                   onClick={onToggleTestContainer}
                 >
                   {challenge?.testContainer
@@ -532,8 +631,8 @@ const GameChallengeEdit: FC = () => {
                 required
                 label={t('admin.content.games.challenges.network_mode.label')}
                 description={t('admin.content.games.challenges.network_mode.description')}
-                value={networkMode ?? NetworkMode.Open}
-                disabled={disabled}
+                value={isKoHGame ? NetworkMode.Isolated : (networkMode ?? NetworkMode.Open)}
+                disabled={disabled || isKoHGame}
                 onChange={(e) => {
                   setNetworkMode(e)
                   setChallengeInfo({ ...challengeInfo, networkMode: e as NetworkMode })
@@ -612,6 +711,7 @@ const GameChallengeEdit: FC = () => {
             </Grid.Col>
           </Grid>
         )}
+        {isKoHGame && <KoHGameAdminPanel gameId={numId} challengeId={numCId} />}
       </Stack>
       <ChallengePreviewModal
         challenge={{

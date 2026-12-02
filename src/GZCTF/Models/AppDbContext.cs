@@ -38,6 +38,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) :
     public DbSet<KoHTarget> KoHTargets { get; set; } = null!;
     public DbSet<KoHToken> KoHTokens { get; set; } = null!;
     public DbSet<KoHControlResult> KoHControlResults { get; set; } = null!;
+    public DbSet<KoHGameRun> KoHGameRuns { get; set; } = null!;
+    public DbSet<KoHGameReport> KoHGameReports { get; set; } = null!;
     public DbSet<FirstSolve> FirstSolves { get; set; } = null!;
     public DbSet<ExerciseInstance> ExerciseInstances { get; set; } = null!;
     public DbSet<ExerciseChallenge> ExerciseChallenges { get; set; } = null!;
@@ -272,8 +274,45 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) :
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
+        builder.Entity<KoHGameRun>(entity =>
+        {
+            entity.Property(e => e.ResultType).HasConversion<byte>();
+            entity.Property(e => e.Settlement).HasConversion<byte>();
+            entity.Property(e => e.HighPoints).HasPrecision(18, 4);
+            entity.Property(e => e.LowPoints).HasPrecision(18, 4);
+            entity.Property(e => e.Decay).HasPrecision(18, 4);
+
+            entity.HasOne(e => e.Challenge)
+                .WithMany()
+                .HasForeignKey(e => e.ChallengeId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Container)
+                .WithMany()
+                .HasForeignKey(e => e.ContainerId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<KoHGameReport>(entity =>
+        {
+            entity.HasOne(e => e.Run)
+                .WithMany()
+                .HasForeignKey(e => e.RunId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         builder.Entity<GameChallenge>(entity =>
         {
+            entity.Property(e => e.KoHMode)
+                .HasConversion<byte>()
+                .HasDefaultValue(KoHMode.Classic);
+
+            entity.Property(e => e.KoHGameResultType).HasConversion<byte>();
+            entity.Property(e => e.KoHGameSettlement).HasConversion<byte>();
+            entity.Property(e => e.KoHGameHighPoints).HasPrecision(18, 4);
+            entity.Property(e => e.KoHGameLowPoints).HasPrecision(18, 4);
+            entity.Property(e => e.KoHGameDecay).HasPrecision(18, 4);
+
             entity.Property(e => e.Hints)
                 .HasConversion(listConverter)
                 .Metadata
@@ -314,6 +353,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) :
             entity.HasMany(e => e.DivisionConfigs)
                 .WithOne(e => e.Challenge)
                 .HasForeignKey(e => e.ChallengeId);
+
+            entity.HasOne(e => e.CurrentKoHGameRun)
+                .WithMany()
+                .HasForeignKey(e => e.CurrentKoHGameRunId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(e => e.CurrentKoHGameRunId).IsUnique();
         });
 
         builder.Entity<Division>(entity =>

@@ -96,9 +96,14 @@ const GameKoH: FC = () => {
                   return (
                     <Table.Tr key={hill.challengeId} style={{ opacity: hill.isEnabled ? 1 : 0.5 }}>
                       <Table.Td>
-                        <Text fw="bold" size="sm">
-                          {hill.title}
-                        </Text>
+                        <Group gap="xs" wrap="nowrap">
+                          <Text fw="bold" size="sm">
+                            {hill.title}
+                          </Text>
+                          <Badge size="xs" variant="outline">
+                            {hill.koHMode}
+                          </Badge>
+                        </Group>
                       </Table.Td>
                       <Table.Td>
                         <Badge
@@ -106,11 +111,13 @@ const GameKoH: FC = () => {
                           color={kohStatusColor(hill.lastCheckStatus)}
                           variant={hill.lastCheckStatus ? 'light' : 'outline'}
                         >
-                          {hill.lastCheckStatus ?? '-'}
+                          {hill.koHMode === 'Classic' ? (hill.lastCheckStatus ?? '-') : 'Game'}
                         </Badge>
                       </Table.Td>
                       <Table.Td>
-                        {hill.currentHolderTeamName ? (
+                        {hill.koHMode === 'Game' ? (
+                          '-'
+                        ) : hill.currentHolderTeamName ? (
                           <Group gap={4} wrap="nowrap">
                             <Icon path={mdiCrown} size={0.7} color="var(--mantine-color-yellow-6)" />
                             <Text size="sm" truncate maw="12rem">

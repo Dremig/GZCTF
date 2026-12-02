@@ -15,7 +15,6 @@ import { mdiAccountGroup, mdiCrown } from '@mdi/js'
 import { Icon } from '@mdi/react'
 import { FC } from 'react'
 import { useTranslation } from 'react-i18next'
-import { fmtKoHPoints } from '@Components/KoHChallengePanel'
 import { ScrollingText } from '@Components/ScrollingText'
 import { OnceSWRConfig } from '@Hooks/useConfig'
 import api, { KoHTeamScoreRow } from '@Api'
@@ -35,7 +34,11 @@ export const KoHTeamDetailModal: FC<KoHTeamDetailModalProps> = ({ row, ...modalP
   const stats = row
     ? [
         { label: t('game.label.score_table.rank_total'), value: row.rank, color: undefined },
-        { label: t('game.content.koh.total'), value: fmtKoHPoints(row.total), color: 'violet' },
+        {
+          label: t('game.content.koh.total'),
+          value: row.total.toLocaleString('en-US', { maximumFractionDigits: 4, useGrouping: false }),
+          color: 'violet',
+        },
         {
           label: t('game.content.koh.ticks'),
           value: row.hills.reduce((sum, hill) => sum + hill.ticksHeld, 0),

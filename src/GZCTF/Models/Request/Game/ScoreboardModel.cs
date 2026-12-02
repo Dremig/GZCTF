@@ -371,6 +371,9 @@ public partial class ChallengeInfo
     /// </summary>
     [Required]
     public ChallengeType Type { get; set; }
+
+    [Required]
+    public KoHMode KoHMode { get; set; }
 }
 
 [MemoryPackable]

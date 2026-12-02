@@ -24,12 +24,14 @@ import {
   mdiClockOutline,
   mdiCrosshairsGps,
   mdiCrown,
+  mdiGamepadVariantOutline,
   mdiHeartPulse,
   mdiMagnify,
   mdiTimerSandComplete,
 } from '@mdi/js'
 import { Icon } from '@mdi/react'
 import cx from 'clsx'
+import dayjs from 'dayjs'
 import { FC, ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fmtKoHPoints, kohStatusColor } from '@Components/KoHChallengePanel'
@@ -138,6 +140,18 @@ const HillCell: FC<{ hill: KoHScoreboardHill; row: KoHTeamScoreRow }> = ({ hill,
   const ticks = cell?.ticksHeld ?? 0
   const holding = cell?.isCurrentHolder ?? false
 
+  if (hill.koHMode === 'Game') {
+    return (
+      <Table.Td className={cx(classes.mono, classes.groupStart)}>
+        <Tooltip label={hill.lastReportAt ? dayjs(hill.lastReportAt).format('L LTS') : '-'} withinPortal>
+          <Text size="xs" c={net < 0 ? 'red' : 'teal'} className={misc.ffmono} fw={700} ta="center">
+            {net.toLocaleString('en-US', { maximumFractionDigits: 4, useGrouping: false })}
+          </Text>
+        </Tooltip>
+      </Table.Td>
+    )
+  }
+
   const background = holding
     ? alpha(theme.colors.violet[dark ? 7 : 4], 0.18)
     : alpha(theme.colors[kohStatusColor(hill.lastCheckStatus)][dark ? 6 : 5], dark ? 0.22 : 0.16)
@@ -199,6 +213,7 @@ export const KoHScoreboardTable: FC<KoHScoreboardTableProps> = ({ gameId }) => {
   const { game } = useGame(gameId)
   const { finished } = getGameStatus(game)
   const myTeamName = game?.teamName ?? null
+  const hasClassic = scoreboard?.hills.some((hill) => hill.koHMode === 'Classic') ?? false
 
   const [activePage, setPage] = useState(1)
   const [division, setDivision] = useState<string | null>(null)
@@ -303,12 +318,14 @@ export const KoHScoreboardTable: FC<KoHScoreboardTableProps> = ({ gameId }) => {
           </Grid.Col>
           <Grid.Col span={2}>
             <Group justify="flex-end" gap="xs" h="100%">
-              <TickIndicator
-                round={scoreboard.latestRound}
-                endsAt={scoreboard.currentRoundEndsAt}
-                tickSeconds={scoreboard.tickSeconds}
-                finished={finished}
-              />
+              {hasClassic && (
+                <TickIndicator
+                  round={scoreboard.latestRound}
+                  endsAt={scoreboard.currentRoundEndsAt}
+                  tickSeconds={scoreboard.tickSeconds}
+                  finished={finished}
+                />
+              )}
             </Group>
           </Grid.Col>
           <Grid.Col span={3}>
@@ -363,7 +380,11 @@ export const KoHScoreboardTable: FC<KoHScoreboardTableProps> = ({ gameId }) => {
                       style={{ backgroundColor: alpha(theme.colors.violet[dark ? 8 : 6], dark ? 0.12 : 0.14) }}
                     >
                       <Group gap={4} wrap="nowrap" justify="center" w="100%">
-                        <Icon path={mdiCrown} size={0.7} color={theme.colors.violet[dark ? 4 : 7]} />
+                        <Icon
+                          path={hill.koHMode === 'Game' ? mdiGamepadVariantOutline : mdiCrown}
+                          size={0.7}
+                          color={theme.colors.violet[dark ? 4 : 7]}
+                        />
                         <Tooltip label={hill.title} withinPortal>
                           <Text
                             c="violet"
@@ -396,13 +417,19 @@ export const KoHScoreboardTable: FC<KoHScoreboardTableProps> = ({ gameId }) => {
                       <Tooltip
                         withinPortal
                         label={
-                          hill.currentHolderTeamName
-                            ? t('game.content.koh.holder', { team: hill.currentHolderTeamName })
-                            : t('game.content.koh.legend.status')
+                          hill.koHMode === 'Game'
+                            ? `Game: ${hill.lastReportAt ? dayjs(hill.lastReportAt).format('L LTS') : '-'}`
+                            : hill.currentHolderTeamName
+                              ? t('game.content.koh.holder', { team: hill.currentHolderTeamName })
+                              : t('game.content.koh.legend.status')
                         }
                       >
                         <Center>
-                          {hill.currentHolderTeamName ? (
+                          {hill.koHMode === 'Game' ? (
+                            <Badge size="xs" variant="light">
+                              Game
+                            </Badge>
+                          ) : hill.currentHolderTeamName ? (
                             <Badge
                               size="xs"
                               variant="filled"
@@ -475,7 +502,7 @@ export const KoHScoreboardTable: FC<KoHScoreboardTableProps> = ({ gameId }) => {
                         {totalTicks(row)}
                       </Table.Td>
                       <Table.Td className={cx(classes.mono, classes.left)} style={{ left: Lefts[4] }}>
-                        {row.total.toFixed(1)}
+                        {row.total.toLocaleString('en-US', { maximumFractionDigits: 4, useGrouping: false })}
                       </Table.Td>
                       {scoreboard.hills.map((hill) => (
                         <HillCell key={hill.challengeId} hill={hill} row={row} />
@@ -488,21 +515,23 @@ export const KoHScoreboardTable: FC<KoHScoreboardTableProps> = ({ gameId }) => {
             </Table>
           </Table.ScrollContainer>
 
-          <Box className={classes.legend}>
-            <Group gap="sm" wrap="nowrap">
-              <Text size="xs" fw={600} c="dimmed">
-                {t('game.content.koh.guide.status')}
-              </Text>
-              {LEGEND_STATUSES.map((status) => (
-                <Group key={status} gap={4} wrap="nowrap">
-                  <Box w={9} h={9} bg={`${kohStatusColor(status)}.6`} style={{ borderRadius: 2 }} />
-                  <Text size="xs" c="dimmed">
-                    {status}
-                  </Text>
-                </Group>
-              ))}
-            </Group>
-          </Box>
+          {hasClassic && (
+            <Box className={classes.legend}>
+              <Group gap="sm" wrap="nowrap">
+                <Text size="xs" fw={600} c="dimmed">
+                  {t('game.content.koh.guide.status')}
+                </Text>
+                {LEGEND_STATUSES.map((status) => (
+                  <Group key={status} gap={4} wrap="nowrap">
+                    <Box w={9} h={9} bg={`${kohStatusColor(status)}.6`} style={{ borderRadius: 2 }} />
+                    <Text size="xs" c="dimmed">
+                      {status}
+                    </Text>
+                  </Group>
+                ))}
+              </Group>
+            </Box>
+          )}
 
           {filteredList.length === 0 && (
             <Center mih="6rem">
@@ -514,53 +543,55 @@ export const KoHScoreboardTable: FC<KoHScoreboardTableProps> = ({ gameId }) => {
         </Box>
 
         <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-          <Stack gap={4}>
-            <Tooltip.Group>
-              <Group gap="lg">
-                <LegendItem
-                  tip={t('game.content.koh.legend.earned_tip')}
-                  label={t('game.content.koh.legend.earned')}
-                  color="teal"
-                  icon={
-                    <Text size="sm" c="teal" fw={700} ff="monospace">
-                      +
-                    </Text>
-                  }
-                />
-                <LegendItem
-                  tip={t('game.content.koh.legend.penalty_tip')}
-                  label={t('game.content.koh.legend.penalty')}
-                  color="red"
-                  icon={
-                    <Text size="sm" c="red" fw={700} ff="monospace">
-                      -
-                    </Text>
-                  }
-                />
-                <LegendItem
-                  tip={t('game.content.koh.legend.holder_tip')}
-                  label={t('game.content.koh.legend.holder')}
-                  color="violet"
-                  icon={<Icon path={mdiCrown} size={0.8} color={theme.colors.violet[6]} />}
-                />
-                <LegendItem
-                  tip={t('game.content.koh.legend.status_tip')}
-                  label={t('game.content.koh.legend.status')}
-                  color="dimmed"
-                  icon={<Icon path={mdiHeartPulse} size={0.8} color="var(--mantine-color-dimmed)" />}
-                />
-                <LegendItem
-                  tip={t('game.content.koh.legend.refresh_tip')}
-                  label={t('game.content.koh.legend.refresh', { ticks: scoreboard.refreshTicks })}
-                  color="blue"
-                  icon={<Icon path={mdiTimerSandComplete} size={0.8} color={theme.colors.blue[6]} />}
-                />
-              </Group>
-            </Tooltip.Group>
-            <Text size="xs" c="dimmed">
-              {t('game.content.koh.tip')}
-            </Text>
-          </Stack>
+          {hasClassic && (
+            <Stack gap={4}>
+              <Tooltip.Group>
+                <Group gap="lg">
+                  <LegendItem
+                    tip={t('game.content.koh.legend.earned_tip')}
+                    label={t('game.content.koh.legend.earned')}
+                    color="teal"
+                    icon={
+                      <Text size="sm" c="teal" fw={700} ff="monospace">
+                        +
+                      </Text>
+                    }
+                  />
+                  <LegendItem
+                    tip={t('game.content.koh.legend.penalty_tip')}
+                    label={t('game.content.koh.legend.penalty')}
+                    color="red"
+                    icon={
+                      <Text size="sm" c="red" fw={700} ff="monospace">
+                        -
+                      </Text>
+                    }
+                  />
+                  <LegendItem
+                    tip={t('game.content.koh.legend.holder_tip')}
+                    label={t('game.content.koh.legend.holder')}
+                    color="violet"
+                    icon={<Icon path={mdiCrown} size={0.8} color={theme.colors.violet[6]} />}
+                  />
+                  <LegendItem
+                    tip={t('game.content.koh.legend.status_tip')}
+                    label={t('game.content.koh.legend.status')}
+                    color="dimmed"
+                    icon={<Icon path={mdiHeartPulse} size={0.8} color="var(--mantine-color-dimmed)" />}
+                  />
+                  <LegendItem
+                    tip={t('game.content.koh.legend.refresh_tip')}
+                    label={t('game.content.koh.legend.refresh', { ticks: scoreboard.refreshTicks })}
+                    color="blue"
+                    icon={<Icon path={mdiTimerSandComplete} size={0.8} color={theme.colors.blue[6]} />}
+                  />
+                </Group>
+              </Tooltip.Group>
+              <Text size="xs" c="dimmed">
+                {t('game.content.koh.tip')}
+              </Text>
+            </Stack>
+          )}
           <Pagination
             value={activePage}
             onChange={setPage}

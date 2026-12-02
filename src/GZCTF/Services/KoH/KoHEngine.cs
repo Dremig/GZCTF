@@ -7,6 +7,7 @@ using GZCTF.Services.Cache;
 using GZCTF.Services.Container.Manager;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Options;
 
 namespace GZCTF.Services.KoH;
 
@@ -20,7 +21,8 @@ namespace GZCTF.Services.KoH;
 public sealed class KoHEngine(
     IServiceScopeFactory scopeFactory,
     IDistributedCache cache,
-    ILogger<KoHEngine> logger) : BackgroundService
+    ILogger<KoHEngine> logger,
+    IOptions<KoHGameConfig> gameOptions) : BackgroundService
 {
     private const int GraceSeconds = 3;
     private const double CheckWindowFraction = 0.5;
@@ -32,6 +34,7 @@ public sealed class KoHEngine(
 
     private readonly string _instanceId = Guid.NewGuid().ToString("N");
     private readonly ConcurrentDictionary<int, DateTimeOffset> _lastReconcile = new();
+    private readonly ConcurrentDictionary<int, DateTimeOffset> _lastGameReconcile = new();
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -80,15 +83,27 @@ public sealed class KoHEngine(
         var now = DateTimeOffset.UtcNow;
 
         await TearDownHillsAsync(scope, db, now, token);
+        await TearDownGameRunsAsync(scope, db, now, token);
 
         var games = await db.Games
             .Where(g => g.StartTimeUtc <= now && now <= g.EndTimeUtc)
-            .Where(g => g.Challenges.Any(c => c.Type == ChallengeType.KingOfTheHill && c.IsEnabled))
+            .Where(g => g.Challenges.Any(c => c.Type == ChallengeType.KingOfTheHill &&
+                                              c.KoHMode == KoHMode.Classic && c.IsEnabled))
             .Select(g => g.Id)
             .ToListAsync(token);
 
         foreach (var gameId in _lastReconcile.Keys.Except(games))
             _lastReconcile.TryRemove(gameId, out _);
+
+        var gameChallenges = await db.Games
+            .Where(g => g.StartTimeUtc <= now && now <= g.EndTimeUtc)
+            .Where(g => g.Challenges.Any(c => c.Type == ChallengeType.KingOfTheHill &&
+                                              c.KoHMode == KoHMode.Game && c.IsEnabled))
+            .Select(g => g.Id)
+            .ToListAsync(token);
+
+        foreach (var gameId in _lastGameReconcile.Keys.Except(gameChallenges))
+            _lastGameReconcile.TryRemove(gameId, out _);
 
         await Task.WhenAll(games.Select(async gameId =>
         {
@@ -101,6 +116,192 @@ public sealed class KoHEngine(
                 logger.LogErrorMessage(e, $"KoH engine failed for game {gameId}");
             }
         }));
+
+        await Task.WhenAll(gameChallenges.Select(async gameId =>
+        {
+            try
+            {
+                await ProcessGameChallengesAsync(gameId, token);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                logger.LogErrorMessage(e, $"KoH Game engine failed for game {gameId}");
+            }
+        }));
+    }
+
+    private async Task ProcessGameChallengesAsync(int gameId, CancellationToken token)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (now - _lastGameReconcile.GetValueOrDefault(gameId) < ReconcileInterval)
+            return;
+
+        _lastGameReconcile[gameId] = now;
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var gameEnd = await db.Games.Where(g => g.Id == gameId).Select(g => g.EndTimeUtc)
+            .SingleAsync(token);
+        var challenges = await db.GameChallenges.AsNoTracking().IgnoreAutoIncludes()
+            .Where(c => c.GameId == gameId && c.Type == ChallengeType.KingOfTheHill &&
+                        c.KoHMode == KoHMode.Game && c.IsEnabled)
+            .ToListAsync(token);
+
+        foreach (var challenge in challenges)
+        {
+            try
+            {
+                await ReconcileGameChallengeAsync(scope, db, gameEnd, challenge, token);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                logger.LogErrorMessage(e, $"KoH Game reconcile failed for challenge {challenge.Id}");
+            }
+        }
+    }
+
+    private async Task ReconcileGameChallengeAsync(AsyncServiceScope scope, AppDbContext db, DateTimeOffset gameEnd,
+        GameChallenge challenge, CancellationToken token)
+    {
+        var gameService = scope.ServiceProvider.GetRequiredService<IKoHGameService>();
+        var ensured = await gameService.EnsureRunAsync(challenge.Id, token);
+        var run = await db.KoHGameRuns.Include(r => r.Container)
+            .SingleAsync(r => r.Id == ensured.Id, token);
+        var runner = scope.ServiceProvider.GetRequiredService<IKoHRunner>();
+        var manager = scope.ServiceProvider.GetRequiredService<IContainerManager>();
+        var deadline = challenge.DeadlineUtc is { } challengeDeadline && challengeDeadline < gameEnd
+            ? challengeDeadline
+            : gameEnd;
+
+        if (run.ReporterRevokedAt is not null || run.ReplacedAt is not null)
+            return;
+
+        var rotated = run.Container is not null && run.ReporterUpdatedAt > run.Container.StartedAt;
+        var deadlineChanged = run.Container is not null && run.InjectedDeadlineUtc != deadline;
+        var dead = run.Container is { ContainerId.Length: > 0 } container &&
+                   !await runner.IsRunningAsync(container.ContainerId, token);
+
+        if (run.Container is not null && !dead && !rotated && !deadlineChanged)
+            return;
+
+        if (run.Container is not null)
+            await DestroyGameContainerAsync(db, manager, run, token);
+
+        if (string.IsNullOrWhiteSpace(challenge.ContainerImage))
+        {
+            logger.SystemLog($"KoH Game challenge {challenge.Id} has no container image, skipping launch",
+                TaskStatus.Failed, LogLevel.Warning);
+            return;
+        }
+
+        var reporterToken = gameService.GetReporterToken(run);
+        var resources = await runner.PrepareGameAsync(run.Id, reporterToken, challenge.StorageLimit ?? 256, token);
+        var environment = new Dictionary<string, string>
+        {
+            ["GZCTF_KOH_API_BASE"] = gameOptions.Value.ApiBase.TrimEnd('/'),
+            ["GZCTF_KOH_RESULT_TYPE"] = run.ResultType.ToString().ToLowerInvariant(),
+            ["GZCTF_KOH_SETTLEMENT"] = run.Settlement.ToString(),
+            ["GZCTF_KOH_DATA_DIR"] = resources.MountPath,
+            ["GZCTF_KOH_DEADLINE"] = deadline.ToUniversalTime().ToString("O")
+        };
+        var secretEnvironment = new List<ContainerSecretEnvironment>();
+
+        if (resources.SecretName is null)
+            environment["GZCTF_KOH_REPORTER_TOKEN"] = reporterToken;
+        else
+            secretEnvironment.Add(new("GZCTF_KOH_REPORTER_TOKEN", resources.SecretName,
+                KoHRunnerConstants.GameReporterSecretKey));
+
+        Models.Data.Container? container = null;
+        try
+        {
+            container = await manager.CreateContainerAsync(new()
+            {
+                Image = challenge.ContainerImage,
+                TeamId = $"koh-game-{challenge.Id}",
+                ChallengeId = challenge.Id,
+                GameId = challenge.GameId,
+                ExposedPort = challenge.ExposePort ?? 80,
+                CPUCount = challenge.CPUCount ?? 1,
+                MemoryLimit = challenge.MemoryLimit ?? 128,
+                StorageLimit = challenge.StorageLimit ?? 256,
+                NetworkMode = resources.NetworkMode,
+                EnableTrafficCapture = false,
+                Role = KoHRunnerConstants.GameRole,
+                UseClusterFirstDns = true,
+                EnvironmentVariables = environment,
+                SecretEnvironmentVariables = secretEnvironment,
+                PersistentVolume = new(resources.VolumeName, resources.MountPath)
+            }, token);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            logger.LogErrorMessage(e, $"Failed to launch KoH Game challenge {challenge.Id}");
+        }
+
+        if (container is null)
+            return;
+
+        container.ExpectStopAt = gameEnd;
+        try
+        {
+            db.Containers.Add(container);
+            run.Container = container;
+            run.ContainerId = container.Id;
+            run.InjectedDeadlineUtc = deadline;
+            await db.SaveChangesAsync(token);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            logger.LogErrorMessage(e, $"Failed to record KoH Game challenge {challenge.Id}, destroying it");
+            await manager.DestroyContainerAsync(container, CancellationToken.None);
+            throw;
+        }
+
+        logger.SystemLog($"KoH Game launched for challenge {challenge.Id}: {container.Entry}",
+            TaskStatus.Success, LogLevel.Information);
+    }
+
+    private async Task TearDownGameRunsAsync(AsyncServiceScope scope, AppDbContext db, DateTimeOffset now,
+        CancellationToken token)
+    {
+        var stale = await db.KoHGameRuns.Include(r => r.Container)
+            .Where(r => r.ContainerId != null && (r.ReplacedAt != null || r.ReporterRevokedAt != null ||
+                                                  r.Challenge.KoHMode != KoHMode.Game ||
+                                                  !r.Challenge.IsEnabled || r.Challenge.Game.EndTimeUtc < now ||
+                                                  r.Challenge.CurrentKoHGameRunId != r.Id))
+            .ToListAsync(token);
+
+        if (stale.Count == 0)
+            return;
+
+        var manager = scope.ServiceProvider.GetRequiredService<IContainerManager>();
+        var runner = scope.ServiceProvider.GetRequiredService<IKoHRunner>();
+        foreach (var run in stale)
+        {
+            await DestroyGameContainerAsync(db, manager, run, token);
+            await runner.DeleteGameCredentialAsync(run.Id, token);
+            logger.SystemLog($"KoH Game container destroyed for challenge {run.ChallengeId}",
+                TaskStatus.Success, LogLevel.Information);
+        }
+    }
+
+    private static async Task DestroyGameContainerAsync(AppDbContext db, IContainerManager manager, KoHGameRun run,
+        CancellationToken token)
+    {
+        var container = run.Container!;
+        try
+        {
+            await manager.DestroyContainerAsync(container, token);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // The runtime resource may already be gone; the database reference is still stale.
+        }
+
+        run.Container = null;
+        run.ContainerId = null;
+        db.Containers.Remove(container);
+        await db.SaveChangesAsync(token);
     }
 
     private async Task ProcessGameAsync(int gameId, CancellationToken token)
@@ -116,7 +317,8 @@ public sealed class KoHEngine(
             .SingleAsync(token);
 
         var hills = await db.GameChallenges.AsNoTracking().IgnoreAutoIncludes()
-            .Where(c => c.GameId == gameId && c.Type == ChallengeType.KingOfTheHill && c.IsEnabled)
+            .Where(c => c.GameId == gameId && c.Type == ChallengeType.KingOfTheHill &&
+                        c.KoHMode == KoHMode.Classic && c.IsEnabled)
             .Select(c => new Hill(c.Id, c.ContainerImage, c.ExposePort, c.CPUCount, c.MemoryLimit, c.StorageLimit,
                 c.NetworkMode, c.KoHCheckerImage))
             .ToListAsync(token);
@@ -154,7 +356,10 @@ public sealed class KoHEngine(
         var now = DateTimeOffset.UtcNow;
         var round = new KoHRound
         {
-            GameId = game.Id, Number = number, StartedAt = now, EndsAt = now.AddSeconds(game.TickSeconds)
+            GameId = game.Id,
+            Number = number,
+            StartedAt = now,
+            EndsAt = now.AddSeconds(game.TickSeconds)
         };
 
         // The round and its tokens have to become visible together
@@ -308,7 +513,8 @@ public sealed class KoHEngine(
     {
         var stale = await db.KoHTargets
             .Include(t => t.Container)
-            .Where(t => t.ContainerId != null && (t.Game.EndTimeUtc < now || !t.Challenge.IsEnabled))
+            .Where(t => t.ContainerId != null && (t.Game.EndTimeUtc < now || !t.Challenge.IsEnabled ||
+                                                  t.Challenge.KoHMode != KoHMode.Classic))
             .ToListAsync(token);
 
         if (stale.Count == 0)

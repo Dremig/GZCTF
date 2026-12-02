@@ -38,7 +38,9 @@ public class ContainerRepository(
     public Task<Container[]> GetDyingContainers(CancellationToken token = default) =>
         Context.Containers
             // Hills are owned by the KoH engine, game extensions must not get them reaped
-            .Where(c => c.ExpectStopAt < DateTimeOffset.UtcNow && !Context.KoHTargets.Any(t => t.ContainerId == c.Id))
+            .Where(c => c.ExpectStopAt < DateTimeOffset.UtcNow &&
+                        !Context.KoHTargets.Any(t => t.ContainerId == c.Id) &&
+                        !Context.KoHGameRuns.Any(r => r.ContainerId == c.Id))
             .ToArrayAsync(token);
 
     public Task ExtendLifetime(Container container, TimeSpan time, CancellationToken token = default)

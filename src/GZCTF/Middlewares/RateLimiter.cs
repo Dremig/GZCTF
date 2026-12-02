@@ -53,6 +53,23 @@ public static class RateLimiter
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
         options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
         {
+            var authorization = context.Request.Headers.Authorization.ToString();
+            if (context.Request.Path.StartsWithSegments("/api/koh") &&
+                authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) &&
+                authorization.Length is > 23 and < 512)
+            {
+                var partition = $"koh:{authorization[7..].Trim().ToSHA256String()}";
+                return RateLimitPartition.GetSlidingWindowLimiter(partition,
+                    _ => new()
+                    {
+                        QueueLimit = 60,
+                        PermitLimit = 150,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        SegmentsPerWindow = 6
+                    });
+            }
+
             var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
 
             if (userId is not null)

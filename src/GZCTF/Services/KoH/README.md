@@ -1,4 +1,12 @@
-# King of the Hill (KoH) design
+# King of the Hill (KoH)
+
+KoH has two challenge-level modes:
+
+- **Classic** keeps the shared `/koh/king` marker, checker, tick and reset behavior described below.
+- **Game** starts one trusted backend container per challenge and accepts results from that backend
+  through `/api/koh`. The platform does not create rounds or read scoring files for Game challenges.
+
+## Classic mode
 
 KoH is a challenge type (`ChallengeType.KingOfTheHill`) where all teams fight over one shared container per challenge, the *hill*. A team holds a hill by writing its secret control token into the file `/koh/king` inside the container, through whatever vulnerability the challenge has. Each tick, the platform reads that file and awards points to the team whose token is there.
 
@@ -104,6 +112,28 @@ All routes are under `/api/game/{id}/koh`.
 | `GET timeline` | Same as the main scoreboard | Cumulative score per team |
 
 Scoreboard and timeline use a 10-second cache, which replaces any invalidation since results change once per tick. Per-team containers and flag submission are rejected for hills.
+
+## Game mode
+
+Game mode freezes its scoring rules in a `KoHGameRun`. The trusted backend receives:
+
+- `GZCTF_KOH_API_BASE`
+- `GZCTF_KOH_REPORTER_TOKEN`
+- `GZCTF_KOH_RESULT_TYPE`
+- `GZCTF_KOH_SETTLEMENT`
+- `GZCTF_KOH_DEADLINE`
+- `GZCTF_KOH_DATA_DIR`
+
+It verifies participation tokens with `POST /api/koh/verify-team` and submits complete settlement
+units with `PUT /api/koh/results/{roundId}`. Reports are immutable; the highest accepted revision
+for each round is effective. `Snapshot` accepts only `roundId=main`, while `RoundSum` accepts
+multiple round IDs.
+
+Game containers use the existing challenge namespace. A generated `gzctf-network-koh-game`
+NetworkPolicy restricts ingress to the platform namespace and egress to cluster DNS and the
+platform API. Each run receives a reporter Secret and a persistent volume named after its run.
+Containers use `ClusterFirst` DNS, do not mount a ServiceAccount token, and are never reset by the
+Classic refresh loop.
 
 ## Frontend
 

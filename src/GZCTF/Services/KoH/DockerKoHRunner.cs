@@ -11,6 +11,13 @@ public sealed class DockerKoHRunner(
     IContainerProvider<DockerClient, DockerMetadata> provider,
     ILogger<DockerKoHRunner> logger) : IKoHRunner
 {
+    public Task<KoHGameResources> PrepareGameAsync(Guid runId, string reporterToken, int storageLimit,
+        CancellationToken token) =>
+        Task.FromResult(new KoHGameResources(null, KoHRunnerConstants.GameVolumeName(runId),
+            KoHRunnerConstants.GameDataPath, NetworkMode.Open));
+
+    public Task DeleteGameCredentialAsync(Guid runId, CancellationToken token) => Task.CompletedTask;
+
     public async Task<bool> IsRunningAsync(string containerId, CancellationToken token)
     {
         try
@@ -68,7 +75,8 @@ public sealed class DockerKoHRunner(
             ],
             Labels = new Dictionary<string, string>
             {
-                ["gzctf.role"] = "koh-checker", ["gzctf.challenge"] = request.ChallengeId.ToString()
+                ["gzctf.role"] = "koh-checker",
+                ["gzctf.challenge"] = request.ChallengeId.ToString()
             },
             HostConfig = new HostConfig
             {

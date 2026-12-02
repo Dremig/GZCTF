@@ -95,6 +95,22 @@ public class ChallengeEditDetailModel
     /// </summary>
     public string? KoHCheckerImage { get; set; }
 
+    public KoHMode KoHMode { get; set; }
+
+    public KoHGameResultType KoHGameResultType { get; set; }
+
+    public KoHGameSettlement KoHGameSettlement { get; set; }
+
+    public decimal KoHGameHighPoints { get; set; }
+
+    public decimal KoHGameLowPoints { get; set; }
+
+    public decimal KoHGameDecay { get; set; }
+
+    public int? KoHGameRankLimit { get; set; }
+
+    public Guid? CurrentKoHGameRunId { get; set; }
+
     /// <summary>
     /// Memory limit (MB)
     /// </summary>
@@ -178,6 +194,14 @@ public class ChallengeEditDetailModel
             ExposePort = chal.ExposePort,
             NetworkMode = chal.NetworkMode,
             KoHCheckerImage = chal.KoHCheckerImage,
+            KoHMode = chal.KoHMode,
+            KoHGameResultType = chal.KoHGameResultType,
+            KoHGameSettlement = chal.KoHGameSettlement,
+            KoHGameHighPoints = chal.KoHGameHighPoints,
+            KoHGameLowPoints = chal.KoHGameLowPoints,
+            KoHGameDecay = chal.KoHGameDecay,
+            KoHGameRankLimit = chal.KoHGameRankLimit,
+            CurrentKoHGameRunId = chal.CurrentKoHGameRunId,
             EnableTrafficCapture = chal.EnableTrafficCapture,
             DisableBloodBonus = chal.DisableBloodBonus,
             OriginalScore = chal.OriginalScore,

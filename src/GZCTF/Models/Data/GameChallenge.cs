@@ -7,9 +7,30 @@ namespace GZCTF.Models.Data;
 public class GameChallenge : Challenge
 {
     /// <summary>
+    /// King of the Hill behavior. Existing challenges remain Classic.
+    /// </summary>
+    public KoHMode KoHMode { get; set; } = KoHMode.Classic;
+
+    /// <summary>
     /// King of the Hill: functional checker image, empty uses the built-in TCP probe
     /// </summary>
     public string? KoHCheckerImage { get; set; }
+
+    public KoHGameResultType KoHGameResultType { get; set; } = KoHGameResultType.Rank;
+
+    public KoHGameSettlement KoHGameSettlement { get; set; } = KoHGameSettlement.Snapshot;
+
+    public decimal KoHGameHighPoints { get; set; } = 100;
+
+    public decimal KoHGameLowPoints { get; set; }
+
+    public decimal KoHGameDecay { get; set; } = 0.8m;
+
+    public int? KoHGameRankLimit { get; set; }
+
+    public Guid? CurrentKoHGameRunId { get; set; }
+
+    public KoHGameRun? CurrentKoHGameRun { get; set; }
 
     /// <summary>
     /// Whether to record traffic
@@ -74,7 +95,15 @@ public class GameChallenge : Challenge
         ContainerImage = model.ContainerImage?.Trim() ?? ContainerImage;
         ExposePort = model.ExposePort ?? ExposePort;
         NetworkMode = model.NetworkMode ?? NetworkMode;
+        KoHMode = model.KoHMode ?? KoHMode;
         KoHCheckerImage = model.KoHCheckerImage is null ? KoHCheckerImage : model.KoHCheckerImage.Trim();
+        KoHGameResultType = model.KoHGameResultType ?? KoHGameResultType;
+        KoHGameSettlement = model.KoHGameSettlement ?? KoHGameSettlement;
+        KoHGameHighPoints = model.KoHGameHighPoints ?? KoHGameHighPoints;
+        KoHGameLowPoints = model.KoHGameLowPoints ?? KoHGameLowPoints;
+        KoHGameDecay = model.KoHGameDecay ?? KoHGameDecay;
+        if (model.KoHGameRankLimit is int rankLimit)
+            KoHGameRankLimit = rankLimit == 0 ? null : rankLimit;
         OriginalScore = model.OriginalScore ?? OriginalScore;
         MinScoreRate = model.MinScoreRate ?? MinScoreRate;
         Difficulty = model.Difficulty ?? Difficulty;

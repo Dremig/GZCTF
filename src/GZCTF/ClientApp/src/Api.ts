@@ -134,6 +134,21 @@ export enum ChallengeType {
   KingOfTheHill = "KingOfTheHill",
 }
 
+export enum KoHMode {
+  Classic = "Classic",
+  Game = "Game",
+}
+
+export enum KoHGameResultType {
+  Rank = "Rank",
+  Score = "Score",
+}
+
+export enum KoHGameSettlement {
+  Snapshot = "Snapshot",
+  RoundSum = "RoundSum",
+}
+
 /** Game participant permission */
 export enum GamePermission {
   JoinGame = 1,
@@ -1203,6 +1218,22 @@ export interface ChallengeEditDetailModel {
   type: ChallengeType;
   /** King of the Hill: functional checker image, empty uses the built-in TCP probe */
   koHCheckerImage?: string | null;
+  /** King of the Hill behavior */
+  koHMode: KoHMode;
+  /** King of the Hill Game result type */
+  koHGameResultType: KoHGameResultType;
+  /** King of the Hill Game settlement */
+  koHGameSettlement: KoHGameSettlement;
+  /** @format decimal */
+  koHGameHighPoints: number;
+  /** @format decimal */
+  koHGameLowPoints: number;
+  /** @format decimal */
+  koHGameDecay: number;
+  /** @format int32 */
+  koHGameRankLimit?: number | null;
+  /** @format guid */
+  currentKoHGameRunId?: string | null;
   /** Challenge hints */
   hints?: string[];
   /**
@@ -1345,6 +1376,8 @@ export interface ChallengeInfoModel {
   category?: ChallengeCategory;
   /** Challenge type */
   type?: ChallengeType;
+  /** King of the Hill behavior */
+  koHMode?: KoHMode;
   /** Is the challenge enabled */
   isEnabled?: boolean;
   /**
@@ -1373,6 +1406,20 @@ export interface ChallengeInfoModel {
 export interface ChallengeUpdateModel {
   /** King of the Hill: functional checker image, empty uses the built-in TCP probe */
   koHCheckerImage?: string | null;
+  /** King of the Hill behavior */
+  koHMode?: KoHMode | null;
+  /** King of the Hill Game result type */
+  koHGameResultType?: KoHGameResultType | null;
+  /** King of the Hill Game settlement */
+  koHGameSettlement?: KoHGameSettlement | null;
+  /** @format decimal */
+  koHGameHighPoints?: number | null;
+  /** @format decimal */
+  koHGameLowPoints?: number | null;
+  /** @format decimal */
+  koHGameDecay?: number | null;
+  /** @format int32 */
+  koHGameRankLimit?: number | null;
   /**
    * Challenge title
    * @minLength 1
@@ -1831,6 +1878,10 @@ export interface KoHScoreboardHill {
   /** @format int32 */
   lastRefreshRound: number;
   category: ChallengeCategory;
+  /** King of the Hill behavior */
+  koHMode: KoHMode;
+  /** @format uint64 */
+  lastReportAt?: number | null;
 }
 
 export interface KoHHillScore {
@@ -1888,6 +1939,8 @@ export interface KoHAdminHillModel {
   challengeId: number;
   title: string;
   isEnabled: boolean;
+  /** King of the Hill behavior */
+  koHMode: KoHMode;
   containerIp?: string | null;
   /** @format int32 */
   containerPort?: number | null;
@@ -1932,12 +1985,91 @@ export interface KoHTeamTimeline {
 
 /** Cumulative King of the Hill score per team over the rounds */
 export interface KoHTimelineModel {
+  scope: string;
   teams: KoHTeamTimeline[];
+}
+
+export interface KoHGameScoredResult {
+  /** @format int32 */
+  participationId: number;
+  /** @format int32 */
+  rank?: number | null;
+  score?: number | null;
+  points: number;
+}
+
+export interface KoHGameRoundScoreModel {
+  roundId: string;
+  /** @format int32 */
+  revision: number;
+  points: number;
+  /** @format uint64 */
+  acceptedAt: number;
+}
+
+export interface KoHGameChallengeModel {
+  /** @format int32 */
+  challengeId: number;
+  entry?: string | null;
+  teamToken: string;
+  score: number;
+  /** @format uint64 */
+  lastReportAt?: number | null;
+  resultType?: KoHGameResultType | null;
+  settlement?: KoHGameSettlement | null;
+  rounds: KoHGameRoundScoreModel[];
+}
+
+export interface KoHGameRunModel {
+  /** @format guid */
+  runId: string;
+  isCurrent: boolean;
+  reporterRevoked: boolean;
+  /** @format uint64 */
+  createdAt: number;
+  /** @format uint64 */
+  lastReportAt?: number | null;
+  /** @format int32 */
+  reportCount: number;
+  containerEntry?: string | null;
+  resultType: KoHGameResultType;
+  settlement: KoHGameSettlement;
+  highPoints: number;
+  lowPoints: number;
+  decay: number;
+  /** @format int32 */
+  rankLimit?: number | null;
+}
+
+export interface KoHGameReportVersionModel {
+  roundId: string;
+  /** @format int32 */
+  revision: number;
+  effective: boolean;
+  /** @format uint64 */
+  acceptedAt: number;
+  results: KoHGameScoredResult[];
+}
+
+export interface KoHGameAdminModel {
+  /** @format int32 */
+  challengeId: number;
+  currentRun?: KoHGameRunModel | null;
+  runs: KoHGameRunModel[];
+  reports: KoHGameReportVersionModel[];
+}
+
+export interface KoHGameCredentialModel {
+  /** @format guid */
+  runId: string;
+  reporterToken: string;
 }
 
 export interface ChallengeInfo {
   /** Challenge type */
   type: ChallengeType;
+  /** King of the Hill behavior */
+  koHMode: KoHMode;
   /**
    * Challenge ID
    * @format int32
@@ -2221,6 +2353,8 @@ export interface ChallengeDetailModel {
   score?: number;
   /** Challenge type */
   type?: ChallengeType;
+  /** King of the Hill behavior */
+  koHMode?: KoHMode;
   /** Flag context */
   context?: ClientFlagContext;
   /**
@@ -4517,6 +4651,83 @@ export class Api<
       ),
 
     /**
+     * @tags Edit
+     * @name EditKoHGameState
+     * @request GET:/api/edit/games/{id}/challenges/{cId}/koh/game
+     */
+    editKoHGameState: (
+      id: number,
+      cId: number,
+      params: RequestParams = {},
+    ) =>
+      this.request<KoHGameAdminModel, RequestResponse>({
+        path: `/api/edit/games/${id}/challenges/${cId}/koh/game`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+    useEditKoHGameState: (
+      id: number,
+      cId: number,
+      options?: SWRConfiguration,
+      doFetch: boolean = true,
+    ) =>
+      useSWR<KoHGameAdminModel, RequestResponse>(
+        doFetch ? `/api/edit/games/${id}/challenges/${cId}/koh/game` : null,
+        options,
+      ),
+
+    /**
+     * @tags Edit
+     * @name EditResetKoHGameRun
+     * @request POST:/api/edit/games/{id}/challenges/{cId}/koh/game/run/reset
+     */
+    editResetKoHGameRun: (
+      id: number,
+      cId: number,
+      params: RequestParams = {},
+    ) =>
+      this.request<KoHGameCredentialModel, RequestResponse>({
+        path: `/api/edit/games/${id}/challenges/${cId}/koh/game/run/reset`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @tags Edit
+     * @name EditRotateKoHGameReporter
+     * @request POST:/api/edit/games/{id}/challenges/{cId}/koh/game/reporter/rotate
+     */
+    editRotateKoHGameReporter: (
+      id: number,
+      cId: number,
+      params: RequestParams = {},
+    ) =>
+      this.request<KoHGameCredentialModel, RequestResponse>({
+        path: `/api/edit/games/${id}/challenges/${cId}/koh/game/reporter/rotate`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @tags Edit
+     * @name EditRevokeKoHGameReporter
+     * @request DELETE:/api/edit/games/{id}/challenges/{cId}/koh/game/reporter
+     */
+    editRevokeKoHGameReporter: (
+      id: number,
+      cId: number,
+      params: RequestParams = {},
+    ) =>
+      this.request<void, RequestResponse>({
+        path: `/api/edit/games/${id}/challenges/${cId}/koh/game/reporter`,
+        method: "DELETE",
+        ...params,
+      }),
+
+    /**
      * @description Updating a game challenge, requires administrator privileges. Flags are not affected; use Flag-related APIs to modify
      *
      * @tags Edit
@@ -5559,6 +5770,33 @@ export class Api<
     ) =>
       useSWR<KoHTokenModel, RequestResponse>(
         doFetch ? `/api/game/${id}/koh/token` : null,
+        options,
+      ),
+
+    /**
+     * @tags Game
+     * @name GameKoHGameChallenge
+     * @request GET:/api/game/{id}/koh/games/{challengeId}
+     */
+    gameKoHGameChallenge: (
+      id: number,
+      challengeId: number,
+      params: RequestParams = {},
+    ) =>
+      this.request<KoHGameChallengeModel, RequestResponse>({
+        path: `/api/game/${id}/koh/games/${challengeId}`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+    useGameKoHGameChallenge: (
+      id: number,
+      challengeId: number,
+      options?: SWRConfiguration,
+      doFetch: boolean = true,
+    ) =>
+      useSWR<KoHGameChallengeModel, RequestResponse>(
+        doFetch ? `/api/game/${id}/koh/games/${challengeId}` : null,
         options,
       ),
 

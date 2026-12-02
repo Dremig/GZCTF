@@ -264,12 +264,12 @@ public static class CacheKey
     /// <summary>
     /// King of the Hill scoreboard
     /// </summary>
-    public static string KoHScoreboard(int id) => $"_KoHScoreboard_{id}";
+    public static string KoHScoreboard(int id) => $"_KoHScoreboard_v2_{id}";
 
     /// <summary>
     /// King of the Hill score timeline
     /// </summary>
-    public static string KoHTimeline(int id) => $"_KoHTimeline_{id}";
+    public static string KoHTimeline(int id) => $"_KoHTimeline_v2_{id}";
 
     /// <summary>
     /// Game notice cache

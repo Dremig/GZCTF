@@ -1,4 +1,4 @@
-import { useMantineColorScheme, useMantineTheme } from '@mantine/core'
+import { Stack, Text, useMantineColorScheme, useMantineTheme } from '@mantine/core'
 import dayjs from 'dayjs'
 import type { EChartsOption, SeriesOption } from 'echarts'
 import { FC, useMemo } from 'react'
@@ -113,10 +113,15 @@ export const KoHScoreTimeLine: FC<KoHScoreTimeLineProps> = ({ gameId }) => {
   if (teams.length === 0) return null
 
   return (
-    <EchartsContainer
-      option={{ ...option, series }}
-      opts={{ renderer: 'svg', locale }}
-      style={{ width: '100%', height: '460px', display: 'flex' }}
-    />
+    <Stack gap={0}>
+      <Text size="xs" c="dimmed" ta="right">
+        Classic
+      </Text>
+      <EchartsContainer
+        option={{ ...option, series }}
+        opts={{ renderer: 'svg', locale }}
+        style={{ width: '100%', height: '460px', display: 'flex' }}
+      />
+    </Stack>
   )
 }

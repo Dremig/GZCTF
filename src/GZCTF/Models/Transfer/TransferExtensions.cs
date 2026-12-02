@@ -127,7 +127,14 @@ public static class TransferExtensions
                     ExposePort = challenge.ExposePort ?? 80,
                     FileName = challenge.FileName,
                     NetworkMode = challenge.NetworkMode ?? NetworkMode.Open,
-                    KoHCheckerImage = challenge.KoHCheckerImage
+                    KoHCheckerImage = challenge.KoHCheckerImage,
+                    KoHMode = challenge.KoHMode,
+                    KoHGameResultType = challenge.KoHGameResultType,
+                    KoHGameSettlement = challenge.KoHGameSettlement,
+                    KoHGameHighPoints = challenge.KoHGameHighPoints,
+                    KoHGameLowPoints = challenge.KoHGameLowPoints,
+                    KoHGameDecay = challenge.KoHGameDecay,
+                    KoHGameRankLimit = challenge.KoHGameRankLimit
                 };
             }
 
@@ -293,6 +300,15 @@ public static class TransferExtensions
             challenge.FileName = transfer.Container.FileName;
             challenge.NetworkMode = transfer.Container.NetworkMode;
             challenge.KoHCheckerImage = transfer.Container.KoHCheckerImage;
+            challenge.KoHMode = transfer.Container.KoHMode;
+            challenge.KoHGameResultType = transfer.Container.KoHGameResultType;
+            challenge.KoHGameSettlement = transfer.Container.KoHGameSettlement;
+            challenge.KoHGameHighPoints = transfer.Container.KoHGameHighPoints;
+            challenge.KoHGameLowPoints = transfer.Container.KoHGameLowPoints;
+            challenge.KoHGameDecay = transfer.Container.KoHGameDecay;
+            challenge.KoHGameRankLimit = transfer.Container.KoHGameRankLimit is > 0
+                ? transfer.Container.KoHGameRankLimit
+                : null;
 
             return challenge;
         }

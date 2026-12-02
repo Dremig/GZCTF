@@ -276,6 +276,24 @@ public class ContainerSection
     /// </summary>
     public string? KoHCheckerImage { get; set; }
 
+    public KoHMode KoHMode { get; set; }
+
+    public KoHGameResultType KoHGameResultType { get; set; }
+
+    public KoHGameSettlement KoHGameSettlement { get; set; }
+
+    [Range(0, 1000000000)]
+    public decimal KoHGameHighPoints { get; set; } = 100;
+
+    [Range(0, 1000000000)]
+    public decimal KoHGameLowPoints { get; set; }
+
+    [Range(0, 1)]
+    public decimal KoHGameDecay { get; set; } = 0.8m;
+
+    [Range(0, int.MaxValue)]
+    public int? KoHGameRankLimit { get; set; }
+
     /// <summary>
     /// Download file name (for dynamic attachments)
     /// </summary>

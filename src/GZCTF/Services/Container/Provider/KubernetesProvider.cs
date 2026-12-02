@@ -30,10 +30,12 @@ public class KubernetesProvider : IContainerProvider<Kubernetes, KubernetesMetad
 {
     private readonly Kubernetes _kubernetesClient;
     private readonly KubernetesMetadata _kubernetesMetadata;
+    private readonly KoHGameConfig _gameConfig;
 
     public KubernetesProvider(IOptions<RegistrySet<RegistryConfig>> registries, IOptions<ContainerProvider> options,
-        ILogger<KubernetesProvider> logger)
+        IOptions<KoHGameConfig> gameOptions, ILogger<KubernetesProvider> logger)
     {
+        _gameConfig = gameOptions.Value;
         _kubernetesMetadata = new()
         {
             Config = options.Value.KubernetesConfig ?? new(),
@@ -109,6 +111,7 @@ public class KubernetesProvider : IContainerProvider<Kubernetes, KubernetesMetad
         EnsureNetworkPolicy(OpenNetworkPolicy);
         EnsureNetworkPolicy(IsolatedNetworkPolicy);
         EnsureNetworkPolicy(KoHCheckerNetworkPolicy);
+        EnsureNetworkPolicy(KoHGameNetworkPolicy);
 
         // create auth secrets for registries
         foreach (var registry in registries.Where(registry => registry.Value.Valid))
@@ -132,6 +135,91 @@ public class KubernetesProvider : IContainerProvider<Kubernetes, KubernetesMetad
     private const string IsolatedNetworkPolicyName = "gzctf-network-isolated";
     private const string OpenNetworkPolicyName = "gzctf-network-open";
     private const string KoHCheckerNetworkPolicyName = "gzctf-network-koh-checker";
+    private const string KoHGameNetworkPolicyName = "gzctf-network-koh-game";
+
+    /// <summary>
+    /// Game backends can only receive platform-proxy traffic and reach DNS and the platform API.
+    /// Policies are additive, so the regular Isolated policy remains applicable to Game pods.
+    /// </summary>
+    private V1NetworkPolicy KoHGameNetworkPolicy => new()
+    {
+        Metadata = new() { Name = KoHGameNetworkPolicyName },
+        Spec = new()
+        {
+            PodSelector = new()
+            {
+                MatchLabels = new Dictionary<string, string>
+                {
+                    [KoHRunnerConstants.RoleLabel] = KoHRunnerConstants.GameRole
+                }
+            },
+            PolicyTypes = ["Ingress", "Egress"],
+            Ingress =
+            [
+                new V1NetworkPolicyIngressRule
+                {
+                    From =
+                    [
+                        new V1NetworkPolicyPeer
+                        {
+                            NamespaceSelector = new()
+                            {
+                                MatchLabels = new Dictionary<string, string>
+                                {
+                                    ["kubernetes.io/metadata.name"] = _gameConfig.PlatformNamespace
+                                }
+                            }
+                        }
+                    ]
+                }
+            ],
+            Egress =
+            [
+                new V1NetworkPolicyEgressRule
+                {
+                    To =
+                    [
+                        new V1NetworkPolicyPeer
+                        {
+                            NamespaceSelector = new()
+                            {
+                                MatchLabels = new Dictionary<string, string>
+                                {
+                                    ["kubernetes.io/metadata.name"] = "kube-system"
+                                }
+                            },
+                            PodSelector = new()
+                            {
+                                MatchLabels = new Dictionary<string, string> { ["k8s-app"] = "kube-dns" }
+                            }
+                        }
+                    ],
+                    Ports =
+                    [
+                        new V1NetworkPolicyPort { Protocol = "UDP", Port = 53 },
+                        new V1NetworkPolicyPort { Protocol = "TCP", Port = 53 }
+                    ]
+                },
+                new V1NetworkPolicyEgressRule
+                {
+                    To =
+                    [
+                        new V1NetworkPolicyPeer
+                        {
+                            NamespaceSelector = new()
+                            {
+                                MatchLabels = new Dictionary<string, string>
+                                {
+                                    ["kubernetes.io/metadata.name"] = _gameConfig.PlatformNamespace
+                                }
+                            }
+                        }
+                    ],
+                    Ports = [new V1NetworkPolicyPort { Protocol = "TCP", Port = 8080 }]
+                }
+            ]
+        }
+    };
 
     /// <summary>
     /// King of the Hill checker Network Policy

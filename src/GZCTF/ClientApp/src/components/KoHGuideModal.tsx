@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { Copyable, kohStatusColor } from '@Components/KoHChallengePanel'
 import { useGameTeamInfo, useKoHScoreboard } from '@Hooks/useGame'
-import api, { ChallengeType } from '@Api'
+import api, { ChallengeType, KoHMode } from '@Api'
 import misc from '@Styles/Misc.module.css'
 
 const CommandBlock: FC<{ value: string }> = ({ value }) => {
@@ -213,7 +213,7 @@ export const KoHGuideButton: FC = () => {
 
   const hasHills = Object.values(teamInfo?.challenges ?? {})
     .flat()
-    .some((challenge) => challenge.type === ChallengeType.KingOfTheHill)
+    .some((challenge) => challenge.type === ChallengeType.KingOfTheHill && challenge.koHMode === KoHMode.Classic)
 
   if (!hasHills) return null
 

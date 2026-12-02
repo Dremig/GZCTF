@@ -909,6 +909,33 @@ public class GameController(
         return game.Result ?? Ok(await kohRepository.GetTimeline(game.Game!, token));
     }
 
+    /// <summary>
+    /// Gets the caller's Game entry, team token and effective result details.
+    /// </summary>
+    [RequireUser]
+    [HttpGet("{id:int}/KoH/Games/{challengeId:int}")]
+    [ProducesResponseType(typeof(KoHGameChallengeModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(RequestResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(RequestResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> KoHGameChallenge([FromRoute] int id, [FromRoute] int challengeId,
+        CancellationToken token)
+    {
+        var context = await GetContextInfo(id, token: token);
+        if (context.Result is not null)
+            return context.Result;
+
+        var permission = await divisionRepository.GetPermission(context.Participation!.DivisionId, challengeId, token);
+        if (!permission.HasFlag(GamePermission.ViewChallenge))
+            return NotFound(new RequestResponse(localizer[nameof(Resources.Program.Challenge_NotFound)],
+                StatusCodes.Status404NotFound));
+
+        var result = await kohRepository.GetGameChallenge(challengeId, context.Participation.Id, token);
+        return result is null
+            ? NotFound(new RequestResponse(localizer[nameof(Resources.Program.Challenge_NotFound)],
+                StatusCodes.Status404NotFound))
+            : Ok(result);
+    }
+
     private async Task<(Game? Game, IActionResult? Result)> GetStartedKoHGame(int id, CancellationToken token)
     {
         var game = await gameRepository.GetGameById(id, token);

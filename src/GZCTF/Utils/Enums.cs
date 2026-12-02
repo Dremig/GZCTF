@@ -288,6 +288,27 @@ public enum KoHCheckStatus : byte
     InternalError = 3
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter<KoHMode>))]
+public enum KoHMode : byte
+{
+    Classic = 0,
+    Game = 1
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<KoHGameResultType>))]
+public enum KoHGameResultType : byte
+{
+    Rank = 0,
+    Score = 1
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<KoHGameSettlement>))]
+public enum KoHGameSettlement : byte
+{
+    Snapshot = 0,
+    RoundSum = 1
+}
+
 [JsonConverter(typeof(JsonStringEnumConverter<ChallengeType>))]
 public enum ChallengeType : byte
 {

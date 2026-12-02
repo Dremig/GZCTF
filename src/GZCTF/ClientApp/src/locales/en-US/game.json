@@ -110,6 +110,13 @@
         "title": "King of the Hill guide"
       },
       "hill": "The hill",
+      "game": {
+        "last_report": "Last report: {{time}}",
+        "no_container": "The Game container is not running.",
+        "points": "Points",
+        "revision": "Revision",
+        "round": "Round ID"
+      },
       "hint": "Exploit the hill and write your token into /koh/king. The same token works on every hill and rotates when the hills reset.",
       "hold_points": "Hold points",
       "holder": "Holder: {{team}}",

@@ -151,6 +151,13 @@
           "description": "退出码 0 正常，1 Mumble，2 Offline，其他为内部错误。留空则使用 TCP 探测。",
           "label": "检查器镜像"
         },
+        "koh_mode": {
+          "label": "KoH 模式"
+        },
+        "koh_game": {
+          "result_type": "结果类型",
+          "settlement": "结算方式"
+        },
         "koh_no_flags": "山丘之王题目使用控制令牌，而不是 flag。",
         "memory_limit": {
           "description": "限制容器使用的 RAM",
@@ -339,7 +346,24 @@
         "no_scores": "暂无占领得分。",
         "round": "第 {{round}} 轮",
         "summary": "每 tick {{seconds}} 秒，每 {{ticks}} tick 重置，每 tick {{points}} 分",
-        "toggle_tip": "停用会销毁运行中的山头并将其从榜单隐藏。分数会保留，重新启用后恢复。"
+        "toggle_tip": "停用会销毁运行中的山头并将其从榜单隐藏。分数会保留，重新启用后恢复。",
+        "game": {
+          "accepted_at": "接受时间",
+          "copy_credential": "复制上报凭据",
+          "credential": "上报凭据",
+          "effective": "当前有效",
+          "last_report": "最后上报",
+          "no_run": "计分启动时将创建 run。",
+          "reset": "重置 run",
+          "reset_confirm": "归档当前 run 并撤销其上报凭据？已接受的历史报告会保留。",
+          "results": "结果",
+          "revision": "版本",
+          "revoke": "撤销凭据",
+          "revoked": "凭据已撤销",
+          "rotate": "轮换凭据",
+          "rotate_confirm": "轮换上报凭据并使用新凭据重启 Game 容器？",
+          "round": "结算单元 ID"
+        }
       },
       "notices": {
         "delete": "你确定要删除通知该通知吗？",

@@ -1,11 +1,14 @@
-import { Alert, Badge, CopyButton, Group, Loader, Stack, Text, Tooltip } from '@mantine/core'
+import { Alert, Badge, Group, Loader, Stack, Text } from '@mantine/core'
 import { mdiAlertCircleOutline, mdiCrown } from '@mdi/js'
 import { Icon } from '@mdi/react'
 import { FC } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Copyable } from '@Components/KoHCopyable'
+import { KoHGameChallengePanel } from '@Components/KoHGameChallengePanel'
 import { getProxyUrl } from '@Utils/Shared'
-import api from '@Api'
-import misc from '@Styles/Misc.module.css'
+import api, { KoHMode } from '@Api'
+
+export { Copyable } from '@Components/KoHCopyable'
 
 export const kohStatusColor = (status?: string | null) => {
   switch (status) {
@@ -23,41 +26,16 @@ export const kohStatusColor = (status?: string | null) => {
 export const fmtKoHPoints = (value: number) =>
   Math.abs(value) >= 100 ? Math.round(value).toString() : value.toFixed(1)
 
-interface CopyableProps {
-  value: string
-  tooltip: string
-}
-
-export const Copyable: FC<CopyableProps> = ({ value, tooltip }) => {
-  const { t } = useTranslation()
-
-  return (
-    <CopyButton value={value}>
-      {({ copied, copy }) => (
-        <Tooltip label={copied ? t('game.content.koh.copied') : tooltip}>
-          <Text
-            className={misc.ffmono}
-            size="xs"
-            fw="bold"
-            truncate
-            component="button"
-            onClick={copy}
-            style={{ cursor: 'pointer', background: 'none', border: 'none', padding: 0 }}
-          >
-            {value}
-          </Text>
-        </Tooltip>
-      )}
-    </CopyButton>
-  )
-}
-
 interface KoHChallengePanelProps {
   gameId: number
   challengeId: number
+  mode?: KoHMode
 }
 
-export const KoHChallengePanel: FC<KoHChallengePanelProps> = ({ gameId, challengeId }) => {
+export const KoHChallengePanel: FC<KoHChallengePanelProps> = (props) =>
+  props.mode === KoHMode.Game ? <KoHGameChallengePanel {...props} /> : <ClassicKoHChallengePanel {...props} />
+
+const ClassicKoHChallengePanel: FC<KoHChallengePanelProps> = ({ gameId, challengeId }) => {
   const { t } = useTranslation()
 
   const { data: tokenData } = api.game.useGameKoHToken(gameId, { refreshInterval: 15_000 })

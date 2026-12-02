@@ -266,7 +266,7 @@ export const GameChallengeModal: FC<GameChallengeModalProps> = (props) => {
       practiceMode={practiceMode}
       kohPanel={
         challenge?.type === ChallengeType.KingOfTheHill ? (
-          <KoHChallengePanel gameId={gameId} challengeId={challengeId} />
+          <KoHChallengePanel gameId={gameId} challengeId={challengeId} mode={challenge?.koHMode} />
         ) : undefined
       }
     />

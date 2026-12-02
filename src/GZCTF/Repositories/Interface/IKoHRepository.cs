@@ -33,4 +33,9 @@ public interface IKoHRepository : IRepository
     /// Admin view of every hill, including disabled ones, and the leaderboard
     /// </summary>
     public Task<KoHAdminStateModel> GetAdminState(Game game, CancellationToken token = default);
+
+    public Task<KoHGameAdminModel?> GetGameAdmin(int challengeId, CancellationToken token = default);
+
+    public Task<KoHGameChallengeModel?> GetGameChallenge(int challengeId, int participationId,
+        CancellationToken token = default);
 }

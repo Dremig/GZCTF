@@ -95,10 +95,31 @@ public class ChallengeUpdateModel
     /// </summary>
     public NetworkMode? NetworkMode { get; set; }
 
+    public KoHMode? KoHMode { get; set; }
+
     /// <summary>
     /// King of the Hill: functional checker image, empty uses the built-in TCP probe
     /// </summary>
     public string? KoHCheckerImage { get; set; }
+
+    public KoHGameResultType? KoHGameResultType { get; set; }
+
+    public KoHGameSettlement? KoHGameSettlement { get; set; }
+
+    [Range(0, 1000000000)]
+    public decimal? KoHGameHighPoints { get; set; }
+
+    [Range(0, 1000000000)]
+    public decimal? KoHGameLowPoints { get; set; }
+
+    [Range(0, 1)]
+    public decimal? KoHGameDecay { get; set; }
+
+    /// <summary>
+    /// Maximum scoring rank; zero clears the limit.
+    /// </summary>
+    [Range(0, int.MaxValue)]
+    public int? KoHGameRankLimit { get; set; }
 
     /// <summary>
     /// Is traffic capture enabled (disabled by default)

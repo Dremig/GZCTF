@@ -486,6 +486,15 @@ public class KubernetesConfig
     public string? NodeName { get; set; }
 }
 
+public class KoHGameConfig
+{
+    public string ApiBase { get; set; } = "http://gzctf.gzctf.svc.cluster.local:8080/api/koh";
+
+    public string PlatformNamespace { get; set; } = "gzctf";
+
+    public string? StorageClassName { get; set; }
+}
+
 public class RegistrySet<T> : Dictionary<string, T>
     where T : class
 {

@@ -418,6 +418,15 @@ public class GameImportService(
             StorageLimit = transferChallenge.Container?.StorageLimit,
             NetworkMode = transferChallenge.Container?.NetworkMode,
             KoHCheckerImage = transferChallenge.Container?.KoHCheckerImage,
+            KoHMode = transferChallenge.Container?.KoHMode ?? KoHMode.Classic,
+            KoHGameResultType = transferChallenge.Container?.KoHGameResultType ?? KoHGameResultType.Rank,
+            KoHGameSettlement = transferChallenge.Container?.KoHGameSettlement ?? KoHGameSettlement.Snapshot,
+            KoHGameHighPoints = transferChallenge.Container?.KoHGameHighPoints ?? 100,
+            KoHGameLowPoints = transferChallenge.Container?.KoHGameLowPoints ?? 0,
+            KoHGameDecay = transferChallenge.Container?.KoHGameDecay ?? 0.8m,
+            KoHGameRankLimit = transferChallenge.Container?.KoHGameRankLimit is > 0
+                ? transferChallenge.Container.KoHGameRankLimit
+                : null,
 
             // File settings
             FileName = transferChallenge.Container?.FileName,

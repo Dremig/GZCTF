@@ -61,4 +61,27 @@ public class ContainerConfig
     /// Container network mode
     /// </summary>
     public NetworkMode NetworkMode { get; set; } = NetworkMode.Open;
+
+    /// <summary>
+    /// Additional environment supplied by the owning service.
+    /// </summary>
+    public Dictionary<string, string> EnvironmentVariables { get; set; } = [];
+
+    public List<ContainerSecretEnvironment> SecretEnvironmentVariables { get; set; } = [];
+
+    public ContainerVolume? PersistentVolume { get; set; }
+
+    /// <summary>
+    /// Provider-specific workload role used for network isolation.
+    /// </summary>
+    public string? Role { get; set; }
+
+    /// <summary>
+    /// Use cluster DNS instead of the external DNS used by regular challenges.
+    /// </summary>
+    public bool UseClusterFirstDns { get; set; }
 }
+
+public sealed record ContainerSecretEnvironment(string Name, string SecretName, string SecretKey);
+
+public sealed record ContainerVolume(string Name, string MountPath);

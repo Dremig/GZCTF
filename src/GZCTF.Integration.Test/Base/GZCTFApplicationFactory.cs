@@ -1,6 +1,7 @@
 using GZCTF.Models;
 using GZCTF.Services.Container.Manager;
 using GZCTF.Services.Container.Provider;
+using GZCTF.Services.KoH;
 using GZCTF.Storage;
 using GZCTF.Storage.Interface;
 using DotNet.Testcontainers.Builders;
@@ -167,6 +168,11 @@ public class GZCTFApplicationFactory : WebApplicationFactory<Program>, IAsyncLif
 
         builder.ConfigureTestServices(services =>
         {
+            for (var i = services.Count - 1; i >= 0; i--)
+                if (services[i].ServiceType == typeof(IHostedService) &&
+                    services[i].ImplementationType == typeof(KoHEngine))
+                    services.RemoveAt(i);
+
             // Replace the DbContext with our test connection string
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.AddDbContext<AppDbContext>(options =>
