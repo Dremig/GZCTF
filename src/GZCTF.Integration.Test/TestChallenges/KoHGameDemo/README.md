@@ -19,7 +19,7 @@ Use Score + Snapshot when configuring the challenge. The page exposes a token fo
 and pending request status.
 
 ```sh
-docker build -t gzctf/koh-game-demo:local .
+docker build --platform linux/amd64 -t gzctf/koh-game-demo:local .
 ```
 
 This image is for local integration testing only. It intentionally accepts any valid participation
