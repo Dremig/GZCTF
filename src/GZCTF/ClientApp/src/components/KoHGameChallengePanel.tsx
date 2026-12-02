@@ -1,11 +1,11 @@
-import { ActionIcon, Alert, Badge, Group, Loader, Stack, Text, Tooltip } from '@mantine/core'
-import { mdiAlertCircleOutline, mdiCrown, mdiOpenInNew } from '@mdi/js'
+import { Alert, Badge, Group, Loader, Stack, Text } from '@mantine/core'
+import { mdiAlertCircleOutline, mdiCrown } from '@mdi/js'
 import { Icon } from '@mdi/react'
 import dayjs from 'dayjs'
 import { FC } from 'react'
 import { useTranslation } from 'react-i18next'
+import { InstanceEntry } from '@Components/InstanceEntry'
 import { Copyable } from '@Components/KoHCopyable'
-import { getProxyUrl } from '@Utils/Shared'
 import api from '@Api'
 
 interface KoHGameChallengePanelProps {
@@ -27,7 +27,6 @@ export const KoHGameChallengePanel: FC<KoHGameChallengePanelProps> = ({ gameId, 
     )
   }
 
-  const isProxy = !!data.entry && data.entry.length === 36 && !data.entry.includes(':')
   return (
     <Stack gap="sm">
       <Group justify="space-between" wrap="nowrap">
@@ -46,29 +45,7 @@ export const KoHGameChallengePanel: FC<KoHGameChallengePanelProps> = ({ gameId, 
       </Group>
 
       {data.entry ? (
-        <Group gap={6} wrap="nowrap">
-          <Text size="xs" c="dimmed">
-            {t('game.content.koh.target')}:
-          </Text>
-          <Copyable
-            value={isProxy ? getProxyUrl(data.entry, false) : data.entry}
-            tooltip={t('game.content.koh.copy_target')}
-          />
-          {!isProxy && (
-            <Tooltip label={t('challenge.content.instance.open.web')}>
-              <ActionIcon
-                component="a"
-                href={`http://${data.entry}`}
-                target="_blank"
-                rel="noreferrer"
-                size="sm"
-                variant="subtle"
-              >
-                <Icon path={mdiOpenInNew} size={0.75} />
-              </ActionIcon>
-            </Tooltip>
-          )}
-        </Group>
+        <InstanceEntry label="KoH Game" context={{ instanceEntry: data.entry }} hideActions />
       ) : (
         <Alert icon={<Icon path={mdiAlertCircleOutline} size={0.9} />} color="orange" variant="light" p="xs">
           <Text size="xs">{t('game.content.koh.game.no_container')}</Text>
