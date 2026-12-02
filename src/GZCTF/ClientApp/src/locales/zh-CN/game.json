@@ -111,6 +111,7 @@
       },
       "hill": "KoH Classic",
       "game": {
+        "copy_token": "复制队伍令牌",
         "last_report": "最后结算：{{time}}",
         "no_container": "Game 容器尚未运行。",
         "points": "分数",

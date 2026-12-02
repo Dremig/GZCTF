@@ -56,7 +56,7 @@ export const KoHGameChallengePanel: FC<KoHGameChallengePanelProps> = ({ gameId, 
         <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
           {t('game.content.koh.your_token')}:
         </Text>
-        <Copyable value={data.teamToken} tooltip={t('game.content.koh.copy_token')} />
+        <Copyable value={data.teamToken} tooltip={t('game.content.koh.game.copy_token')} />
       </Group>
 
       <Group justify="space-between">

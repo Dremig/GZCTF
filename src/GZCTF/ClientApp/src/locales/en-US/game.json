@@ -111,6 +111,7 @@
       },
       "hill": "KoH Classic",
       "game": {
+        "copy_token": "Copy team token",
         "last_report": "Last settlement: {{time}}",
         "no_container": "The Game container is not running.",
         "points": "Points",
