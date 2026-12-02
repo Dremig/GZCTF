@@ -155,6 +155,8 @@
           "label": "KoH Mode"
         },
         "koh_game": {
+          "points": "Points",
+          "rank": "Rank",
           "result_type": "Result Type",
           "settlement": "Settlement"
         },

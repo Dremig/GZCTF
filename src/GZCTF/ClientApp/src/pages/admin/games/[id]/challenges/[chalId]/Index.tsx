@@ -29,6 +29,7 @@ import { ChallengePreviewModal } from '@Components/admin/ChallengePreviewModal'
 import { KoHGameAdminPanel } from '@Components/admin/KoHGameAdminPanel'
 import { SwitchLabel } from '@Components/admin/SwitchLabel'
 import { WithChallengeEdit } from '@Components/admin/WithChallengeEdit'
+import { KoHGameRankCurve } from '@Components/charts/KoHGameRankCurve'
 import { ScoreFunc } from '@Components/charts/ScoreFunc'
 import { getInputNumber, NetworkModeItem, NetworkModeList, showErrorMsg, useNetworkModeMap } from '@Utils/Shared'
 import {
@@ -521,53 +522,61 @@ const GameChallengeEdit: FC = () => {
                   />
                 </Group>
                 {challengeInfo.koHGameResultType !== KoHGameResultType.Score && (
-                  <Group grow align="flex-start">
-                    <NumberInput
-                      label="H"
-                      min={0}
-                      decimalScale={4}
-                      value={challengeInfo.koHGameHighPoints ?? 100}
-                      disabled={disabled}
-                      onChange={(e) => {
-                        const number = getInputNumber(e, true)
-                        if (!isNaN(number)) setChallengeInfo({ ...challengeInfo, koHGameHighPoints: number })
-                      }}
+                  <>
+                    <Group grow align="flex-start">
+                      <NumberInput
+                        label="H"
+                        min={0}
+                        decimalScale={4}
+                        value={challengeInfo.koHGameHighPoints ?? 100}
+                        disabled={disabled}
+                        onChange={(e) => {
+                          const number = getInputNumber(e, true)
+                          if (!isNaN(number)) setChallengeInfo({ ...challengeInfo, koHGameHighPoints: number })
+                        }}
+                      />
+                      <NumberInput
+                        label="L"
+                        min={0}
+                        decimalScale={4}
+                        value={challengeInfo.koHGameLowPoints ?? 0}
+                        disabled={disabled}
+                        onChange={(e) => {
+                          const number = getInputNumber(e, true)
+                          if (!isNaN(number)) setChallengeInfo({ ...challengeInfo, koHGameLowPoints: number })
+                        }}
+                      />
+                      <NumberInput
+                        label="d"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        decimalScale={4}
+                        value={challengeInfo.koHGameDecay ?? 0.8}
+                        disabled={disabled}
+                        onChange={(e) => {
+                          const number = getInputNumber(e, true)
+                          if (!isNaN(number)) setChallengeInfo({ ...challengeInfo, koHGameDecay: number })
+                        }}
+                      />
+                      <NumberInput
+                        label="K"
+                        min={0}
+                        value={challengeInfo.koHGameRankLimit ?? 0}
+                        disabled={disabled}
+                        onChange={(e) => {
+                          const number = getInputNumber(e)
+                          if (!isNaN(number)) setChallengeInfo({ ...challengeInfo, koHGameRankLimit: number })
+                        }}
+                      />
+                    </Group>
+                    <KoHGameRankCurve
+                      highPoints={challengeInfo.koHGameHighPoints ?? 100}
+                      lowPoints={challengeInfo.koHGameLowPoints ?? 0}
+                      decay={challengeInfo.koHGameDecay ?? 0.8}
+                      rankLimit={challengeInfo.koHGameRankLimit ?? 0}
                     />
-                    <NumberInput
-                      label="L"
-                      min={0}
-                      decimalScale={4}
-                      value={challengeInfo.koHGameLowPoints ?? 0}
-                      disabled={disabled}
-                      onChange={(e) => {
-                        const number = getInputNumber(e, true)
-                        if (!isNaN(number)) setChallengeInfo({ ...challengeInfo, koHGameLowPoints: number })
-                      }}
-                    />
-                    <NumberInput
-                      label="d"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      decimalScale={4}
-                      value={challengeInfo.koHGameDecay ?? 0.8}
-                      disabled={disabled}
-                      onChange={(e) => {
-                        const number = getInputNumber(e, true)
-                        if (!isNaN(number)) setChallengeInfo({ ...challengeInfo, koHGameDecay: number })
-                      }}
-                    />
-                    <NumberInput
-                      label="K"
-                      min={0}
-                      value={challengeInfo.koHGameRankLimit ?? 0}
-                      disabled={disabled}
-                      onChange={(e) => {
-                        const number = getInputNumber(e)
-                        if (!isNaN(number)) setChallengeInfo({ ...challengeInfo, koHGameRankLimit: number })
-                      }}
-                    />
-                  </Group>
+                  </>
                 )}
               </>
             )}

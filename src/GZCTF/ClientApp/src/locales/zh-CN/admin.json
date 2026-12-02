@@ -155,6 +155,8 @@
           "label": "KoH 模式"
         },
         "koh_game": {
+          "points": "分数",
+          "rank": "名次",
           "result_type": "结果类型",
           "settlement": "结算方式"
         },
