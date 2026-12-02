@@ -109,9 +109,9 @@
         },
         "title": "山丘之王指南"
       },
-      "hill": "山丘",
+      "hill": "KoH Classic",
       "game": {
-        "last_report": "最后上报：{{time}}",
+        "last_report": "最后结算：{{time}}",
         "no_container": "Game 容器尚未运行。",
         "points": "分数",
         "revision": "版本",

@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Security.Cryptography;
 using GZCTF.Models;
 using GZCTF.Models.Data;
 using GZCTF.Models.Internal;
@@ -26,8 +25,6 @@ public sealed class KoHEngine(
 {
     private const int GraceSeconds = 3;
     private const double CheckWindowFraction = 0.5;
-    private const int TokenRandomBytes = 24;
-
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ReconcileInterval = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan LeaderLease = TimeSpan.FromMinutes(1);
@@ -379,7 +376,7 @@ public sealed class KoHEngine(
                 ParticipationId = participationId,
                 RoundNumber = number,
                 RoundId = round.Id,
-                Token = MakeToken(),
+                Token = KoHTokenGenerator.CreateControlToken(),
                 IssuedAt = now
             }));
 
@@ -389,10 +386,6 @@ public sealed class KoHEngine(
         await transaction.CommitAsync(token);
         return round;
     }
-
-    private static string MakeToken() =>
-        $"koh_{Convert.ToBase64String(RandomNumberGenerator.GetBytes(TokenRandomBytes))
-            .TrimEnd('=').Replace('+', '_').Replace('/', '-')}";
 
     private async Task ReconcileHillsAsync(AsyncServiceScope scope, AppDbContext db, GameKnobs game,
         List<Hill> hills, int round, CancellationToken token)

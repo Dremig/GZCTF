@@ -1,5 +1,5 @@
-import { ActionIcon, Alert, Badge, Group, Loader, Stack, Table, Text, Tooltip } from '@mantine/core'
-import { mdiAlertCircleOutline, mdiGamepadVariantOutline, mdiOpenInNew } from '@mdi/js'
+import { ActionIcon, Alert, Badge, Group, Loader, Stack, Text, Tooltip } from '@mantine/core'
+import { mdiAlertCircleOutline, mdiCrown, mdiOpenInNew } from '@mdi/js'
 import { Icon } from '@mdi/react'
 import dayjs from 'dayjs'
 import { FC } from 'react'
@@ -28,13 +28,11 @@ export const KoHGameChallengePanel: FC<KoHGameChallengePanelProps> = ({ gameId, 
   }
 
   const isProxy = !!data.entry && data.entry.length === 36 && !data.entry.includes(':')
-  const rounds = [...(data.rounds ?? [])].reverse().slice(0, 5)
-
   return (
     <Stack gap="sm">
       <Group justify="space-between" wrap="nowrap">
         <Group gap="xs" wrap="nowrap">
-          <Icon path={mdiGamepadVariantOutline} size={0.8} color="var(--mantine-color-teal-6)" />
+          <Icon path={mdiCrown} size={0.7} color="var(--mantine-color-violet-6)" />
           <Text fw="bold" size="sm">
             KoH Game
           </Text>
@@ -91,29 +89,6 @@ export const KoHGameChallengePanel: FC<KoHGameChallengePanelProps> = ({ gameId, 
           })}
         </Text>
       </Group>
-
-      {rounds.length > 0 && (
-        <Table verticalSpacing={4} horizontalSpacing="xs" withRowBorders={false}>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>{t('game.content.koh.game.round')}</Table.Th>
-              <Table.Th>{t('game.content.koh.game.revision')}</Table.Th>
-              <Table.Th ta="right">{t('game.content.koh.game.points')}</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {rounds.map((round) => (
-              <Table.Tr key={`${round.roundId}-${round.revision}`}>
-                <Table.Td ff="monospace">{round.roundId}</Table.Td>
-                <Table.Td>{round.revision}</Table.Td>
-                <Table.Td ta="right" ff="monospace">
-                  {fmtPoints(round.points)}
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      )}
     </Stack>
   )
 }

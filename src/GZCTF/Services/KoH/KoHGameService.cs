@@ -20,7 +20,6 @@ public sealed class KoHGameService(
     CacheHelper cacheHelper,
     ILogger<KoHGameService> logger) : IKoHGameService
 {
-    private const string ReporterTokenPrefix = "kohr_";
     private const string DataProtectionPurpose = "GZCTF.KoH.GameReporter.v1";
     private const string SnapshotRoundId = "main";
 
@@ -208,7 +207,7 @@ public sealed class KoHGameService(
             challenge.CurrentKoHGameRunId = run.Id;
         }
 
-        var raw = NewReporterToken();
+        var raw = KoHTokenGenerator.CreateReporterToken();
         run.ReporterTokenHash = HashToken(raw);
         run.ProtectedReporterToken = Protector.Protect(raw);
         run.ReporterRevokedAt = null;
@@ -429,7 +428,7 @@ public sealed class KoHGameService(
 
     private KoHGameRun NewRun(GameChallenge challenge, DateTimeOffset now)
     {
-        var rawToken = NewReporterToken();
+        var rawToken = KoHTokenGenerator.CreateReporterToken();
         return new()
         {
             ChallengeId = challenge.Id,
@@ -445,10 +444,6 @@ public sealed class KoHGameService(
             ReporterUpdatedAt = now
         };
     }
-
-    private static string NewReporterToken() =>
-        $"{ReporterTokenPrefix}{Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
-            .TrimEnd('=').Replace('+', '-').Replace('/', '_')}";
 
     private static string HashToken(string raw) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
