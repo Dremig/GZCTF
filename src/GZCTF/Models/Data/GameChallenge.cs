@@ -18,7 +18,7 @@ public class GameChallenge : Challenge
 
     public KoHGameResultType KoHGameResultType { get; set; } = KoHGameResultType.Rank;
 
-    public KoHGameSettlement KoHGameSettlement { get; set; } = KoHGameSettlement.Snapshot;
+    public KoHGameSettlement KoHGameSettlement { get; set; } = KoHGameSettlement.RoundSum;
 
     public decimal KoHGameHighPoints { get; set; } = 100;
 

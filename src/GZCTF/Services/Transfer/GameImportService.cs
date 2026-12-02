@@ -420,7 +420,7 @@ public class GameImportService(
             KoHCheckerImage = transferChallenge.Container?.KoHCheckerImage,
             KoHMode = transferChallenge.Container?.KoHMode ?? KoHMode.Classic,
             KoHGameResultType = transferChallenge.Container?.KoHGameResultType ?? KoHGameResultType.Rank,
-            KoHGameSettlement = transferChallenge.Container?.KoHGameSettlement ?? KoHGameSettlement.Snapshot,
+            KoHGameSettlement = transferChallenge.Container?.KoHGameSettlement ?? KoHGameSettlement.RoundSum,
             KoHGameHighPoints = transferChallenge.Container?.KoHGameHighPoints ?? 100,
             KoHGameLowPoints = transferChallenge.Container?.KoHGameLowPoints ?? 0,
             KoHGameDecay = transferChallenge.Container?.KoHGameDecay ?? 0.8m,

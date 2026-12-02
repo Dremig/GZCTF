@@ -17,11 +17,13 @@ from urllib.request import Request, urlopen
 
 API_BASE = os.environ.get("GZCTF_KOH_API_BASE", "").rstrip("/")
 REPORTER_TOKEN = os.environ.get("GZCTF_KOH_REPORTER_TOKEN", "")
-RESULT_TYPE = os.environ.get("GZCTF_KOH_RESULT_TYPE", "score").lower()
-SETTLEMENT = os.environ.get("GZCTF_KOH_SETTLEMENT", "Snapshot")
+RESULT_TYPE = os.environ.get("GZCTF_KOH_RESULT_TYPE", "rank").lower()
+SETTLEMENT = os.environ.get("GZCTF_KOH_SETTLEMENT", "RoundSum")
 POINTS_PER_SUBMIT = int(os.environ.get("DEMO_POINTS_PER_SUBMIT", "10"))
+AUTO_REPORT_INTERVAL = int(os.environ.get("DEMO_AUTO_REPORT_SECONDS", "60"))
 DATA_DIR = Path(os.environ.get("GZCTF_KOH_DATA_DIR", "/koh/data"))
 STATE_FILE = DATA_DIR / "state.json"
+MARKER_FILE = Path("/koh/king")
 HTTP_PORT = int(os.environ.get("PORT", "8080"))
 MAX_BODY = 64 * 1024
 
@@ -40,7 +42,11 @@ def default_state() -> dict[str, Any]:
     return {
         "revision": 0,
         "scores": {},
+        "reportedScores": {},
         "teams": {},
+        "round": 0,
+        "autoReports": 0,
+        "lastAutoAt": None,
         "pending": None,
         "lastResult": None,
     }
@@ -104,20 +110,50 @@ def verify_team(team_token: str) -> dict[str, Any]:
     return platform_request("POST", "/verify-team", {"teamToken": team_token})
 
 
-def submit_snapshot(revision: int, results: list[dict[str, Any]]) -> dict[str, Any]:
+def submit_results(round_id: str, revision: int, results: list[dict[str, Any]]) -> dict[str, Any]:
     return platform_request(
         "PUT",
-        "/results/main",
+        f"/results/{round_id}",
         {"revision": revision, "results": results},
     )
 
 
-def snapshot_results(state: dict[str, Any]) -> list[dict[str, Any]]:
+def rank_results(state: dict[str, Any]) -> list[dict[str, Any]]:
     scores = state["scores"]
-    return [
-        {"participationId": int(participation_id), "score": score}
-        for participation_id, score in sorted(scores.items(), key=lambda item: int(item[0]))
-    ]
+    ordered = sorted(scores.items(), key=lambda item: (-item[1], int(item[0])))
+    results = []
+    previous_score: int | None = None
+    current_rank = 0
+    for index, (participation_id, score) in enumerate(ordered, start=1):
+        if score != previous_score:
+            current_rank = index
+            previous_score = score
+        results.append({"participationId": int(participation_id), "rank": current_rank})
+    return results
+
+
+def score_results(state: dict[str, Any], round_id: str) -> list[dict[str, Any]]:
+    scores = state["scores"]
+    if SETTLEMENT.lower() == "snapshot":
+        return [
+            {"participationId": int(participation_id), "score": score}
+            for participation_id, score in sorted(scores.items(), key=lambda item: int(item[0]))
+        ]
+
+    reported = state["reportedScores"]
+    results = []
+    for participation_id, score in sorted(scores.items(), key=lambda item: int(item[0])):
+        delta = int(score) - int(reported.get(participation_id, 0))
+        if delta:
+            results.append({"participationId": int(participation_id), "score": delta})
+    return results
+
+
+def next_round_id(state: dict[str, Any]) -> str:
+    if SETTLEMENT.lower() == "snapshot":
+        return "main"
+    state["round"] = int(state["round"]) + 1
+    return f"round-{state['round']}"
 
 
 def flush_pending_locked(state: dict[str, Any]) -> dict[str, Any] | None:
@@ -125,15 +161,39 @@ def flush_pending_locked(state: dict[str, Any]) -> dict[str, Any] | None:
     if not pending:
         return None
 
-    result = submit_snapshot(pending["revision"], pending["results"])
+    result = submit_results(pending["roundId"], pending["revision"], pending["results"])
+    if RESULT_TYPE == "score" and SETTLEMENT.lower() == "roundsum":
+        state["reportedScores"] = pending["scoreSnapshot"]
     state["pending"] = None
     state["lastResult"] = {
+        "roundId": pending["roundId"],
         "revision": pending["revision"],
         "status": result.get("status", "accepted"),
         "acceptedAt": int(time.time() * 1000),
     }
     save_state(state)
     return result
+
+
+def create_report_locked(state: dict[str, Any], automatic: bool) -> dict[str, Any] | None:
+    if not state["teams"]:
+        return None
+
+    revision = int(state["revision"]) + 1
+    round_id = next_round_id(state)
+    results = rank_results(state) if RESULT_TYPE == "rank" else score_results(state, round_id)
+    state["revision"] = revision
+    state["pending"] = {
+        "roundId": round_id,
+        "revision": revision,
+        "results": results,
+        "scoreSnapshot": dict(state["scores"]),
+    }
+    if automatic:
+        state["autoReports"] = int(state["autoReports"]) + 1
+        state["lastAutoAt"] = int(time.time() * 1000)
+    save_state(state)
+    return flush_pending_locked(state)
 
 
 def process_submission(team_token: str) -> dict[str, Any]:
@@ -148,7 +208,6 @@ def process_submission(team_token: str) -> dict[str, Any]:
         participation_id = int(identity["participationId"])
         current_score = int(state["scores"].get(str(participation_id), 0))
         new_score = current_score + POINTS_PER_SUBMIT
-        revision = int(state["revision"]) + 1
 
         state["scores"][str(participation_id)] = new_score
         state["teams"][str(participation_id)] = {
@@ -157,18 +216,11 @@ def process_submission(team_token: str) -> dict[str, Any]:
             "teamName": identity["teamName"],
             "divisionId": identity.get("divisionId"),
         }
-        state["revision"] = revision
-        state["pending"] = {
-            "revision": revision,
-            "results": snapshot_results(state),
-        }
-        save_state(state)
-
         try:
-            report = submit_snapshot(revision, state["pending"]["results"])
+            create_report_locked(state, automatic=False)
         except ApiFailure as error:
             state["lastResult"] = {
-                "revision": revision,
+                "revision": state["pending"]["revision"] if state.get("pending") else None,
                 "status": "pending",
                 "code": error.code,
                 "message": error.message,
@@ -177,20 +229,13 @@ def process_submission(team_token: str) -> dict[str, Any]:
             save_state(state)
             raise
 
-        state["pending"] = None
-        state["lastResult"] = {
-            "revision": revision,
-            "status": report.get("status", "accepted"),
-            "acceptedAt": int(time.time() * 1000),
-        }
-        save_state(state)
-
         return {
             "ok": True,
             "participationId": participation_id,
             "teamName": identity["teamName"],
             "score": new_score,
-            "revision": revision,
+            "revision": state["lastResult"]["revision"],
+            "roundId": state["lastResult"]["roundId"],
             "status": state["lastResult"]["status"],
         }
 
@@ -211,27 +256,40 @@ def public_state() -> dict[str, Any]:
             )
 
         return {
+            "mode": "game" if REPORTER_TOKEN else "classic",
             "configured": bool(API_BASE and REPORTER_TOKEN),
             "resultType": RESULT_TYPE,
             "settlement": SETTLEMENT,
             "pointsPerSubmit": POINTS_PER_SUBMIT,
+            "autoReportSeconds": AUTO_REPORT_INTERVAL,
+            "autoReports": state["autoReports"],
+            "lastAutoAt": state["lastAutoAt"],
             "revision": state["revision"],
+            "round": state["round"],
             "pending": state["pending"] is not None,
             "lastResult": state["lastResult"],
             "scores": sorted(rows, key=lambda row: (-row["score"], row["participationId"])),
         }
 
 
-def retry_loop() -> None:
+def auto_report_loop() -> None:
     while True:
-        time.sleep(10)
+        time.sleep(max(1, AUTO_REPORT_INTERVAL))
         try:
             with STATE_LOCK:
                 state = load_state()
                 if state.get("pending"):
                     flush_pending_locked(state)
+                if not state["teams"]:
+                    continue
+
+                for index, participation_id in enumerate(sorted(state["scores"], key=int)):
+                    increment = POINTS_PER_SUBMIT * (index % 3 + 1)
+                    state["scores"][participation_id] = int(state["scores"][participation_id]) + increment
+
+                create_report_locked(state, automatic=True)
         except Exception as error:  # Keep retrying after transient platform failures.
-            print(f"pending report retry failed: {error}", flush=True)
+            print(f"automatic report failed: {error}", flush=True)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -253,7 +311,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
     def do_POST(self) -> None:
-        if self.path != "/api/submit":
+        if self.path not in ("/api/submit", "/api/king"):
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
             return
 
@@ -267,7 +325,14 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(team_token, str) or not team_token.strip():
                 raise ApiFailure(400, "invalid_request", "teamToken is required")
 
-            self.send_json(HTTPStatus.OK, process_submission(team_token.strip()))
+            if self.path == "/api/king":
+                MARKER_FILE.parent.mkdir(parents=True, exist_ok=True)
+                MARKER_FILE.write_text(team_token.strip(), encoding="utf-8")
+                self.send_json(HTTPStatus.OK, {"ok": True, "mode": "classic", "status": "marker-written"})
+            elif not REPORTER_TOKEN:
+                raise ApiFailure(400, "classic_mode", "This container is running in Classic marker mode")
+            else:
+                self.send_json(HTTPStatus.OK, process_submission(team_token.strip()))
         except json.JSONDecodeError:
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid JSON"})
         except ApiFailure as error:
@@ -303,15 +368,21 @@ class Handler(BaseHTTPRequestHandler):
 
 def index_html() -> str:
     status = public_state()
-    config = html.escape(
-        f"{status['resultType']} / {status['settlement']} / +{status['pointsPerSubmit']} per submit"
+    is_game = status["mode"] == "game"
+    config = (
+        html.escape(
+            f"{status['resultType']} / {status['settlement']} / +{status['pointsPerSubmit']} per submit "
+            f"/ auto every {status['autoReportSeconds']}s"
+        )
+        if is_game
+        else "Classic / writes the submitted token to /koh/king"
     )
     return f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KoH Game Reporter Test</title>
+  <title>{"KoH Game Reporter Test" if is_game else "KoH Classic Marker Test"}</title>
   <style>
     body {{ font: 15px/1.45 system-ui, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px; color: #17202a; }}
     form, section {{ border: 1px solid #d8dee4; padding: 18px; margin: 16px 0; }}
@@ -327,16 +398,16 @@ def index_html() -> str:
   </style>
 </head>
 <body>
-  <h1>KoH Game Reporter Test</h1>
+  <h1>{"KoH Game Reporter Test" if is_game else "KoH Classic Marker Test"}</h1>
   <p class="mono">{config}</p>
   <form id="submit-form">
     <label for="token">Team participation token</label><br><br>
     <input id="token" name="token" type="password" autocomplete="off" required>
-    <button type="submit">Verify and add points</button>
+    <button type="submit">{"Verify and report" if is_game else "Write /koh/king"}</button>
   </form>
   <p id="result" class="muted"></p>
   <section>
-    <h2>Current snapshot</h2>
+    <h2>{"Current scores" if is_game else "Classic marker"}</h2>
     <p id="summary" class="muted"></p>
     <table>
       <thead><tr><th>Participation</th><th>Team</th><th>Score</th></tr></thead>
@@ -353,7 +424,9 @@ def index_html() -> str:
     async function refresh() {{
       const response = await fetch('/api/status', {{ cache: 'no-store' }});
       const data = await response.json();
-      summary.textContent = `revision=${{data.revision}}, pending=${{data.pending}}, configured=${{data.configured}}`;
+      summary.textContent = data.mode === 'game'
+        ? `round=${{data.round}}, revision=${{data.revision}}, autoReports=${{data.autoReports}}, pending=${{data.pending}}, configured=${{data.configured}}`
+        : 'The latest submitted control token is written to /koh/king.';
       scores.replaceChildren();
       for (const row of data.scores) {{
         const tr = document.createElement('tr');
@@ -370,7 +443,10 @@ def index_html() -> str:
       event.preventDefault();
       result.className = 'muted';
       result.textContent = 'Verifying and reporting...';
-      const response = await fetch('/api/submit', {{
+      const endpoint = (await (await fetch('/api/status', {{ cache: 'no-store' }})).json()).mode === 'game'
+        ? '/api/submit'
+        : '/api/king';
+      const response = await fetch(endpoint, {{
         method: 'POST',
         headers: {{ 'Content-Type': 'application/json' }},
         body: JSON.stringify({{ teamToken: token.value }})
@@ -378,7 +454,9 @@ def index_html() -> str:
       const data = await response.json();
       if (response.ok) {{
         result.className = 'ok';
-        result.textContent = `${{data.teamName}}: ${{data.score}} points, revision ${{data.revision}}, ${{data.status}}`;
+        result.textContent = data.mode === 'classic'
+          ? '/koh/king updated'
+          : `${{data.teamName}}: ${{data.score}} points, ${{data.roundId}} revision ${{data.revision}}, ${{data.status}}`;
         token.value = '';
       }} else {{
         result.className = 'error';
@@ -395,6 +473,7 @@ def index_html() -> str:
 
 
 if __name__ == "__main__":
-    threading.Thread(target=retry_loop, daemon=True).start()
+    if REPORTER_TOKEN and API_BASE and AUTO_REPORT_INTERVAL > 0:
+        threading.Thread(target=auto_report_loop, daemon=True).start()
     print(f"listening on :{HTTP_PORT}; API base configured={bool(API_BASE)}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", HTTP_PORT), Handler).serve_forever()

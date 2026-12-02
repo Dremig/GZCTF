@@ -307,8 +307,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) :
                 .HasConversion<byte>()
                 .HasDefaultValue(KoHMode.Classic);
 
-            entity.Property(e => e.KoHGameResultType).HasConversion<byte>();
-            entity.Property(e => e.KoHGameSettlement).HasConversion<byte>();
+            entity.Property(e => e.KoHGameResultType)
+                .HasConversion<byte>()
+                .HasDefaultValue(KoHGameResultType.Rank);
+
+            entity.Property(e => e.KoHGameSettlement)
+                .HasConversion<byte>()
+                .HasDefaultValue(KoHGameSettlement.RoundSum)
+                .HasSentinel((KoHGameSettlement)byte.MaxValue);
             entity.Property(e => e.KoHGameHighPoints).HasPrecision(18, 4);
             entity.Property(e => e.KoHGameLowPoints).HasPrecision(18, 4);
             entity.Property(e => e.KoHGameDecay).HasPrecision(18, 4);

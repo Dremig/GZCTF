@@ -615,10 +615,14 @@ namespace GZCTF.Migrations
                         .HasColumnType("integer");
 
                     b.Property<byte>("KoHGameResultType")
-                        .HasColumnType("smallint");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((byte)0);
 
                     b.Property<byte>("KoHGameSettlement")
-                        .HasColumnType("smallint");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((byte)1);
 
                     b.Property<byte>("KoHMode")
                         .ValueGeneratedOnAdd()

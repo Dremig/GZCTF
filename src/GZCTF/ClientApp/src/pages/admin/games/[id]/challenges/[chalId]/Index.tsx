@@ -510,13 +510,13 @@ const GameChallengeEdit: FC = () => {
                   />
                   <Select
                     label={t('admin.content.games.challenges.koh_game.settlement')}
-                    value={challengeInfo.koHGameSettlement ?? KoHGameSettlement.Snapshot}
+                    value={challengeInfo.koHGameSettlement ?? KoHGameSettlement.RoundSum}
                     disabled={disabled}
                     data={[KoHGameSettlement.Snapshot, KoHGameSettlement.RoundSum]}
                     onChange={(e) =>
                       setChallengeInfo({
                         ...challengeInfo,
-                        koHGameSettlement: (e ?? KoHGameSettlement.Snapshot) as KoHGameSettlement,
+                        koHGameSettlement: (e ?? KoHGameSettlement.RoundSum) as KoHGameSettlement,
                       })
                     }
                   />

@@ -11,12 +11,20 @@ The service reads the environment variables injected by GZCTF:
 - `GZCTF_KOH_SETTLEMENT`
 - `GZCTF_KOH_DATA_DIR`
 
-Each submission verifies the supplied participation token, increments that team's score by
-`DEMO_POINTS_PER_SUBMIT` (default `10`), and submits a complete `main` snapshot. State and pending
-requests are stored in `state.json` under the mounted data directory.
+Each submission verifies the supplied participation token and increments that team's internal score
+by `DEMO_POINTS_PER_SUBMIT` (default `10`). In Rank mode the internal score determines each team's
+reported rank; in Score mode it is the reported score.
 
-Use Score + Snapshot when configuring the challenge. The page exposes a token form, current scores
-and pending request status.
+After at least one team is registered, a background thread simulates game progress every
+`DEMO_AUTO_REPORT_SECONDS` seconds (default `60`) and reports automatically. Snapshot mode updates
+`main`; RoundSum mode creates a new `round-N` settlement unit.
+
+State and pending requests are stored in `state.json` under the mounted data directory.
+
+The same image also works as a Classic hill: when no reporter token is injected, the page writes a
+submitted control token directly to `/koh/king`.
+
+The page exposes a token form, current scores and automatic reporting status.
 
 ```sh
 docker build --platform linux/amd64 -t gzctf/koh-game-demo:local .

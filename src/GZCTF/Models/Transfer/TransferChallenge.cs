@@ -280,7 +280,7 @@ public class ContainerSection
 
     public KoHGameResultType KoHGameResultType { get; set; }
 
-    public KoHGameSettlement KoHGameSettlement { get; set; }
+    public KoHGameSettlement KoHGameSettlement { get; set; } = KoHGameSettlement.RoundSum;
 
     [Range(0, 1000000000)]
     public decimal KoHGameHighPoints { get; set; } = 100;

@@ -28,9 +28,15 @@ public class DockerMetadata : ContainerProviderMetadata
     /// </summary>
     /// <param name="config"></param>
     /// <returns></returns>
-    public static string GetName(GZCTF.Models.Internal.ContainerConfig config) =>
-        $"{config.Image.Split("/").LastOrDefault()?.Split(":").FirstOrDefault()}_" +
-        (config.Flag ?? Guid.NewGuid().ToString("N")).ToMD5String()[..16];
+    public static string GetName(GZCTF.Models.Internal.ContainerConfig config)
+    {
+        var identity = string.IsNullOrWhiteSpace(config.Flag)
+            ? $"{config.GameId}:{config.ChallengeId}:{config.TeamId}:{config.UserId}"
+            : config.Flag;
+        var imageName = config.Image.Split("/").LastOrDefault()?.Split(":").FirstOrDefault() ?? "container";
+
+        return $"{imageName}_{identity.ToMD5String()[..16]}";
+    }
 }
 
 public class DockerProvider : IContainerProvider<DockerClient, DockerMetadata>
@@ -56,16 +62,16 @@ public class DockerProvider : IContainerProvider<DockerClient, DockerMetadata>
                         m => $"{networkPrefix}-{m.ToString().ToLowerInvariant()}"),
             PublicEntry = options.Value.PublicEntry
         };
-        
+
         var builder = new DockerClientBuilder();
-        
+
         if (!string.IsNullOrEmpty(_dockerMeta.Config.Uri))
             builder = builder.WithEndpoint(new Uri(_dockerMeta.Config.Uri));
-        
+
         if (!string.IsNullOrEmpty(_dockerMeta.Config.UserName) && !string.IsNullOrEmpty(_dockerMeta.Config.Password))
             builder = builder.WithAuthProvider(new BasicAuthCredentials(_dockerMeta.Config.UserName,
                 _dockerMeta.Config.Password));
-        
+
         _dockerClient = builder.Build();
 
         var registries = registriesOptions.Value;
