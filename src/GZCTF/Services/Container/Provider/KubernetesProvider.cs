@@ -158,7 +158,7 @@ public class KubernetesProvider : IContainerProvider<Kubernetes, KubernetesMetad
             [
                 new V1NetworkPolicyIngressRule
                 {
-                    From =
+                    FromProperty =
                     [
                         new V1NetworkPolicyPeer
                         {

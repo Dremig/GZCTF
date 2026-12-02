@@ -177,8 +177,8 @@ public sealed class KoHEngine(
 
         var rotated = run.Container is not null && run.ReporterUpdatedAt > run.Container.StartedAt;
         var deadlineChanged = run.Container is not null && run.InjectedDeadlineUtc != deadline;
-        var dead = run.Container is { ContainerId.Length: > 0 } container &&
-                   !await runner.IsRunningAsync(container.ContainerId, token);
+        var dead = run.Container is { ContainerId.Length: > 0 } runningContainer &&
+                   !await runner.IsRunningAsync(runningContainer.ContainerId, token);
 
         if (run.Container is not null && !dead && !rotated && !deadlineChanged)
             return;
@@ -211,10 +211,10 @@ public sealed class KoHEngine(
             secretEnvironment.Add(new("GZCTF_KOH_REPORTER_TOKEN", resources.SecretName,
                 KoHRunnerConstants.GameReporterSecretKey));
 
-        Models.Data.Container? container = null;
+        Models.Data.Container? createdContainer = null;
         try
         {
-            container = await manager.CreateContainerAsync(new()
+            createdContainer = await manager.CreateContainerAsync(new()
             {
                 Image = challenge.ContainerImage,
                 TeamId = $"koh-game-{challenge.Id}",
@@ -238,26 +238,26 @@ public sealed class KoHEngine(
             logger.LogErrorMessage(e, $"Failed to launch KoH Game challenge {challenge.Id}");
         }
 
-        if (container is null)
+        if (createdContainer is null)
             return;
 
-        container.ExpectStopAt = gameEnd;
+        createdContainer.ExpectStopAt = gameEnd;
         try
         {
-            db.Containers.Add(container);
-            run.Container = container;
-            run.ContainerId = container.Id;
+            db.Containers.Add(createdContainer);
+            run.Container = createdContainer;
+            run.ContainerId = createdContainer.Id;
             run.InjectedDeadlineUtc = deadline;
             await db.SaveChangesAsync(token);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             logger.LogErrorMessage(e, $"Failed to record KoH Game challenge {challenge.Id}, destroying it");
-            await manager.DestroyContainerAsync(container, CancellationToken.None);
+            await manager.DestroyContainerAsync(createdContainer, CancellationToken.None);
             throw;
         }
 
-        logger.SystemLog($"KoH Game launched for challenge {challenge.Id}: {container.Entry}",
+        logger.SystemLog($"KoH Game launched for challenge {challenge.Id}: {createdContainer.Entry}",
             TaskStatus.Success, LogLevel.Information);
     }
 
