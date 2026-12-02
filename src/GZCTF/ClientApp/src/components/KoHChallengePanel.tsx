@@ -3,9 +3,9 @@ import { mdiAlertCircleOutline, mdiCrown } from '@mdi/js'
 import { Icon } from '@mdi/react'
 import { FC } from 'react'
 import { useTranslation } from 'react-i18next'
+import { InstanceEntry } from '@Components/InstanceEntry'
 import { Copyable } from '@Components/KoHCopyable'
 import { KoHGameChallengePanel } from '@Components/KoHGameChallengePanel'
-import { getProxyUrl } from '@Utils/Shared'
 import api, { KoHMode } from '@Api'
 
 export { Copyable } from '@Components/KoHCopyable'
@@ -51,7 +51,6 @@ const ClassicKoHChallengePanel: FC<KoHChallengePanelProps> = ({ gameId, challeng
 
   const hill = hills?.find((item) => item.challengeId === challengeId)
   const entry = hill?.entry
-  const isProxy = !!entry && entry.length === 36 && !entry.includes(':')
 
   return (
     <Stack gap={6}>
@@ -73,17 +72,14 @@ const ClassicKoHChallengePanel: FC<KoHChallengePanelProps> = ({ gameId, challeng
       </Group>
 
       {entry ? (
-        <Group gap={6} wrap="nowrap">
-          <Text size="xs" c="dimmed">
-            {t('game.content.koh.target')}:
-          </Text>
-          <Copyable value={isProxy ? getProxyUrl(entry, false) : entry} tooltip={t('game.content.koh.copy_target')} />
+        <Stack gap={4}>
+          <InstanceEntry label={hill?.title} context={{ instanceEntry: entry }} hideActions />
           {!!hill?.lastRefreshRound && (
-            <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
-              · {t('game.content.koh.last_refresh', { round: hill.lastRefreshRound })}
+            <Text size="xs" c="dimmed">
+              {t('game.content.koh.last_refresh', { round: hill.lastRefreshRound })}
             </Text>
           )}
-        </Group>
+        </Stack>
       ) : (
         hills && (
           <Alert icon={<Icon path={mdiAlertCircleOutline} size={0.9} />} color="orange" variant="light" p="xs">
