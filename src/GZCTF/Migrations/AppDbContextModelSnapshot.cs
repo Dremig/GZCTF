@@ -562,6 +562,9 @@ namespace GZCTF.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("CurrentKoHGameRunId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset?>("DeadlineUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -595,9 +598,6 @@ namespace GZCTF.Migrations
 
                     b.Property<string>("KoHCheckerImage")
                         .HasColumnType("text");
-
-                    b.Property<Guid?>("CurrentKoHGameRunId")
-                        .HasColumnType("uuid");
 
                     b.Property<decimal>("KoHGameDecay")
                         .HasPrecision(18, 4)
@@ -1806,8 +1806,8 @@ namespace GZCTF.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("GZCTF.Models.Data.KoHGameRun", "CurrentKoHGameRun")
-                        .WithMany()
-                        .HasForeignKey("CurrentKoHGameRunId")
+                        .WithOne()
+                        .HasForeignKey("GZCTF.Models.Data.GameChallenge", "CurrentKoHGameRunId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("GZCTF.Models.Data.Game", "Game")
@@ -1939,7 +1939,7 @@ namespace GZCTF.Migrations
             modelBuilder.Entity("GZCTF.Models.Data.KoHGameRun", b =>
                 {
                     b.HasOne("GZCTF.Models.Data.GameChallenge", "Challenge")
-                        .WithMany()
+                        .WithMany("KoHGameRuns")
                         .HasForeignKey("ChallengeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -2298,6 +2298,8 @@ namespace GZCTF.Migrations
                     b.Navigation("Flags");
 
                     b.Navigation("Instances");
+
+                    b.Navigation("KoHGameRuns");
 
                     b.Navigation("Submissions");
                 });

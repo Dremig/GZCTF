@@ -149,9 +149,7 @@ public sealed class KoHGameService(
     private async Task<KoHGameRun> CreateRunAsync(int challengeId, bool reset, CancellationToken token)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(token);
-        var challenge = await db.GameChallenges.FromSqlInterpolated(
-                $"SELECT * FROM \"GameChallenges\" WHERE \"Id\" = {challengeId} FOR UPDATE")
-            .SingleOrDefaultAsync(token);
+        var challenge = await LockChallengeAsync(challengeId, token);
 
         if (challenge is null || challenge.Type != ChallengeType.KingOfTheHill || challenge.KoHMode != KoHMode.Game)
             throw new InvalidOperationException("The challenge is not a KoH Game challenge");
@@ -186,9 +184,7 @@ public sealed class KoHGameService(
     public async Task<string> RotateReporterAsync(int challengeId, CancellationToken token = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(token);
-        var challenge = await db.GameChallenges.FromSqlInterpolated(
-                $"SELECT * FROM \"GameChallenges\" WHERE \"Id\" = {challengeId} FOR UPDATE")
-            .SingleOrDefaultAsync(token);
+        var challenge = await LockChallengeAsync(challengeId, token);
 
         if (challenge is null || challenge.Type != ChallengeType.KingOfTheHill || challenge.KoHMode != KoHMode.Game)
             throw new InvalidOperationException("The challenge is not a KoH Game challenge");
@@ -312,7 +308,7 @@ public sealed class KoHGameService(
 
     private async Task<GameChallenge?> LockChallengeAsync(int challengeId, CancellationToken token) =>
         await db.GameChallenges.FromSqlInterpolated(
-            $"SELECT * FROM \"GameChallenges\" WHERE \"Id\" = {challengeId} FOR UPDATE")
+            $"SELECT *, \"xmin\" FROM \"GameChallenges\" WHERE \"Id\" = {challengeId} FOR UPDATE")
             .SingleOrDefaultAsync(token);
 
     private static NormalizedReport? Normalize(KoHGameRun run, string roundId, KoHGameReportRequest request)

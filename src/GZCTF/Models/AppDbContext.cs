@@ -283,7 +283,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) :
             entity.Property(e => e.Decay).HasPrecision(18, 4);
 
             entity.HasOne(e => e.Challenge)
-                .WithMany()
+                .WithMany(e => e.KoHGameRuns)
                 .HasForeignKey(e => e.ChallengeId)
                 .OnDelete(DeleteBehavior.Cascade);
 
@@ -355,8 +355,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) :
                 .HasForeignKey(e => e.ChallengeId);
 
             entity.HasOne(e => e.CurrentKoHGameRun)
-                .WithMany()
-                .HasForeignKey(e => e.CurrentKoHGameRunId)
+                .WithOne()
+                .HasForeignKey<GameChallenge>(e => e.CurrentKoHGameRunId)
                 .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasIndex(e => e.CurrentKoHGameRunId).IsUnique();

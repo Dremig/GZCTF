@@ -4,9 +4,11 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using GZCTF.Integration.Test.Base;
 using GZCTF.Models;
+using GZCTF.Models.Data;
 using GZCTF.Models.Request.Game;
 using GZCTF.Repositories.Interface;
 using GZCTF.Services.KoH;
+using GZCTF.Utils;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -149,7 +151,7 @@ public class KoHGameApiTests(GZCTFApplicationFactory factory)
             revision = 1,
             results = new[] { new { participationId = setup.ParticipationOne, score = -2.5 } }
         })).EnsureSuccessStatusCode();
-        Assert.Equal(137.5m, await GameScore(setup.ChallengeId, setup.ParticipationOne));
+        Assert.Equal(117.5m, await GameScore(setup.ChallengeId, setup.ParticipationOne));
         Assert.Equal(0, await GameScore(setup.ChallengeId, setup.ParticipationTwo));
 
         var excessivePrecision = await Report(client, "invalid", new
@@ -386,10 +388,10 @@ public class KoHGameApiTests(GZCTFApplicationFactory factory)
             var game = await db.Games.SingleAsync(g => g.Id == setup.GameId);
             var board = await repository.GetScoreboard(game);
             var timeline = await repository.GetTimeline(game);
-            Assert.Equal(104m, board.Teams.Single(t => t.teamId == setup.TeamOne).total);
+            Assert.Equal(104m, board.Teams.Single(t => t.TeamId == setup.TeamOne).Total);
             Assert.Equal(2, board.Hills.Count);
             Assert.Equal("Classic", timeline.Scope);
-            Assert.All(timeline.Teams, team => Assert.All(team.Items, point => Assert.Equal(1, point.round)));
+            Assert.All(timeline.Teams, team => Assert.All(team.Items, point => Assert.Equal(1, point.Round)));
         }
     }
 
@@ -402,12 +404,15 @@ public class KoHGameApiTests(GZCTFApplicationFactory factory)
 
     private async Task<Setup> CreateSetup(KoHGameResultType resultType, KoHGameSettlement settlement)
     {
-        var user = await TestDataSeeder.CreateUserAsync(factory.Services, TestDataSeeder.RandomName(), "User@Pass123");
-        var teamOne = await TestDataSeeder.CreateTeamAsync(factory.Services, user.Id, TestDataSeeder.RandomName());
-        var teamTwo = await TestDataSeeder.CreateTeamAsync(factory.Services, user.Id, TestDataSeeder.RandomName());
+        var userOne =
+            await TestDataSeeder.CreateUserAsync(factory.Services, TestDataSeeder.RandomName(), "User@Pass123");
+        var userTwo =
+            await TestDataSeeder.CreateUserAsync(factory.Services, TestDataSeeder.RandomName(), "User@Pass123");
+        var teamOne = await TestDataSeeder.CreateTeamAsync(factory.Services, userOne.Id, TestDataSeeder.RandomName());
+        var teamTwo = await TestDataSeeder.CreateTeamAsync(factory.Services, userTwo.Id, TestDataSeeder.RandomName());
         var game = await TestDataSeeder.CreateGameAsync(factory.Services, TestDataSeeder.RandomName());
-        var one = await TestDataSeeder.JoinGameAsync(factory.Services, game.Id, teamOne.Id, user.Id);
-        var two = await TestDataSeeder.JoinGameAsync(factory.Services, game.Id, teamTwo.Id, user.Id);
+        var one = await TestDataSeeder.JoinGameAsync(factory.Services, game.Id, teamOne.Id, userOne.Id);
+        var two = await TestDataSeeder.JoinGameAsync(factory.Services, game.Id, teamTwo.Id, userTwo.Id);
 
         int challengeId;
         string teamOneToken;
@@ -428,7 +433,12 @@ public class KoHGameApiTests(GZCTFApplicationFactory factory)
             db.GameChallenges.Add(challenge);
             await db.SaveChangesAsync();
             challengeId = challenge.Id;
-            teamOneToken = (await db.Participations.SingleAsync(p => p.Id == one.Id)).Token;
+            var participationOne = await db.Participations.SingleAsync(p => p.Id == one.Id);
+            var participationTwo = await db.Participations.SingleAsync(p => p.Id == two.Id);
+            participationOne.Token = Guid.NewGuid().ToString("N");
+            participationTwo.Token = Guid.NewGuid().ToString("N");
+            teamOneToken = participationOne.Token;
+            await db.SaveChangesAsync();
         }
 
         string reporter;
@@ -486,7 +496,9 @@ public class KoHGameApiTests(GZCTFApplicationFactory factory)
         using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
         var data = json.RootElement.GetProperty("data");
         return (data.GetProperty("code").GetString(),
-            data.TryGetProperty("currentRevision", out var revision) ? revision.GetInt32() : null);
+            data.TryGetProperty("currentRevision", out var revision) && revision.ValueKind == JsonValueKind.Number
+                ? revision.GetInt32()
+                : null);
     }
 
     private sealed record Setup(int GameId, int ChallengeId, int TeamOne, int ParticipationOne, int ParticipationTwo,

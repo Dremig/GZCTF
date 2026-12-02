@@ -32,6 +32,8 @@ public class GameChallenge : Challenge
 
     public KoHGameRun? CurrentKoHGameRun { get; set; }
 
+    public HashSet<KoHGameRun> KoHGameRuns { get; set; } = [];
+
     /// <summary>
     /// Whether to record traffic
     /// </summary>
