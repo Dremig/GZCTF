@@ -431,7 +431,9 @@ public class KoHRepository(
                     LastRefreshRound = lastRefresh.GetValueOrDefault(hill.Id),
                     Category = hill.Category,
                     KoHMode = hill.KoHMode,
-                    LastReportAt = gameLastReports.GetValueOrDefault(hill.Id)
+                    LastReportAt = hill.KoHMode == KoHMode.Game
+                        ? gameLastReports.GetValueOrDefault(hill.Id)
+                        : null
                 };
             }).ToList(),
             Teams = rows

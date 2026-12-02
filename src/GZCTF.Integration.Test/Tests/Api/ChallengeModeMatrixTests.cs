@@ -130,7 +130,9 @@ public class ChallengeModeMatrixTests(GZCTFApplicationFactory factory)
 
         var board = await repository.GetScoreboard(gameEntity);
         Assert.Equal(5m, board.Teams.Single(t => t.TeamId == team.Id).Total);
-        Assert.Equal(KoHMode.Classic, board.Hills.Single(h => h.ChallengeId == challenge.Id).KoHMode);
+        var hill = board.Hills.Single(h => h.ChallengeId == challenge.Id);
+        Assert.Equal(KoHMode.Classic, hill.KoHMode);
+        Assert.Null(hill.LastReportAt);
     }
 
     [Fact]
