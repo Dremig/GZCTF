@@ -261,7 +261,10 @@ public sealed class KoHEngine(
     private async Task TearDownGameRunsAsync(AsyncServiceScope scope, AppDbContext db, DateTimeOffset now,
         CancellationToken token)
     {
-        var stale = await db.KoHGameRuns.Include(r => r.Container)
+        var stale = await db.KoHGameRuns
+            .Include(r => r.Container)
+            .Include(r => r.Challenge)
+            .ThenInclude(c => c.Game)
             .Where(r =>
                 (r.ContainerId != null && (r.ReplacedAt != null || r.ReporterRevokedAt != null ||
                                            r.Challenge.KoHMode != KoHMode.Game ||
