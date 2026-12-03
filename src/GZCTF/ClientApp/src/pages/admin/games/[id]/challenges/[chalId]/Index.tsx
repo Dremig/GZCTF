@@ -639,8 +639,12 @@ const GameChallengeEdit: FC = () => {
               <Select
                 required
                 label={t('admin.content.games.challenges.network_mode.label')}
-                description={t('admin.content.games.challenges.network_mode.description')}
-                value={isKoHGame ? NetworkMode.Isolated : (networkMode ?? NetworkMode.Open)}
+                description={t(
+                  isKoHGame
+                    ? 'admin.content.games.challenges.network_mode.koh_game_description'
+                    : 'admin.content.games.challenges.network_mode.description'
+                )}
+                value={isKoHGame ? null : (networkMode ?? NetworkMode.Open)}
                 disabled={disabled || isKoHGame}
                 onChange={(e) => {
                   setNetworkMode(e)

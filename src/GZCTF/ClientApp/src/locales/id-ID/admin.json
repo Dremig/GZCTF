@@ -157,6 +157,7 @@
         },
         "network_mode": {
           "description": "Akses jaringan publik",
+          "koh_game_description": "Game backends ignore this setting. Kubernetes isolates them so they can only reach the platform API; Docker uses the server setting KoHGameConfig:DockerNetworkMode (Open by default).",
           "label": "Mode jaringan",
           "modes": {
             "custom": "Kustom",

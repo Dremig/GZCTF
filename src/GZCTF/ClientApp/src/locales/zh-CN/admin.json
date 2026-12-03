@@ -171,6 +171,7 @@
         },
         "network_mode": {
           "description": "公共网络访问",
+          "koh_game_description": "Game 后端不使用此设置：Kubernetes 下强制隔离、仅可访问平台 API；Docker 下由服务端配置 KoHGameConfig:DockerNetworkMode 决定（默认 Open）。",
           "label": "网络模式",
           "modes": {
             "custom": "自定义",

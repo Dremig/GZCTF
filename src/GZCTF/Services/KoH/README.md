@@ -130,11 +130,20 @@ for each round is effective. `Snapshot` accepts only `roundId=main`, while `Roun
 multiple round IDs. On Game-only boards (without Classic rounds), the score timeline plots one
 point per effective report ordered by acceptance time.
 
-Game containers use the existing challenge namespace. A generated `gzctf-network-koh-game`
-NetworkPolicy restricts ingress to the platform namespace and egress to cluster DNS and the
-platform API. Each run receives a reporter Secret and a persistent volume named after its run.
-Containers use `ClusterFirst` DNS, do not mount a ServiceAccount token, and are never reset by the
-Classic refresh loop.
+Game containers use the existing challenge namespace on Kubernetes. A generated
+`gzctf-network-koh-game` NetworkPolicy restricts ingress to the platform namespace and egress to
+cluster DNS and the platform API. Each run receives a reporter Secret and a persistent volume named
+after its run. Containers use `ClusterFirst` DNS, do not mount a ServiceAccount token, and are never
+reset by the Classic refresh loop.
+
+On Docker, there is no Secret object or Kubernetes NetworkPolicy:
+
+- `GZCTF_KOH_REPORTER_TOKEN` is injected as a plain environment variable, visible to anyone with
+  Docker API access and to code running inside the container.
+- The container joins `KoHGameConfig:DockerNetworkMode` (default `Open` so it can reach
+  `GZCTF_KOH_API_BASE`). Set it to `Isolated` only if the platform API is reachable on that network.
+- On any provider, anyone who obtains code execution in the Game backend can read the reporter token
+  and submit arbitrary scores, so keep reporting logic separate from player-facing code.
 
 ## Frontend
 

@@ -1,9 +1,11 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using GZCTF.Models.Internal;
 using GZCTF.Services.KoH;
 using GZCTF.Utils;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace GZCTF.Test.UnitTests.Services.KoH;
@@ -11,19 +13,30 @@ namespace GZCTF.Test.UnitTests.Services.KoH;
 [Trait("Category", "KoHRepro")]
 public class KoHGameDockerReproTests
 {
-    [Fact]
-    public async Task Repro_DockerGameBackend_UsesOpenNetwork()
+    [Theory]
+    [InlineData(NetworkMode.Open)]
+    [InlineData(NetworkMode.Isolated)]
+    [InlineData(NetworkMode.Custom)]
+    public async Task DockerGameBackend_UsesConfiguredNetworkMode(NetworkMode mode)
     {
-        var runner = new DockerKoHRunner(null!, NullLogger<DockerKoHRunner>.Instance);
+        var runner = new DockerKoHRunner(
+            null!,
+            Options.Create(new KoHGameConfig { DockerNetworkMode = mode }),
+            NullLogger<DockerKoHRunner>.Instance);
+
         var res = await runner.PrepareGameAsync(Guid.NewGuid(), "kohr_secret", 256, CancellationToken.None);
-        Assert.NotEqual(NetworkMode.Open, res.NetworkMode);
+        Assert.Equal(mode, res.NetworkMode);
     }
 
     [Fact]
-    public async Task Repro_DockerGameBackend_ReporterTokenInjectedAsPlainEnv()
+    public async Task DockerGameBackend_DefaultsToOpen()
     {
-        var runner = new DockerKoHRunner(null!, NullLogger<DockerKoHRunner>.Instance);
+        var runner = new DockerKoHRunner(
+            null!,
+            Options.Create(new KoHGameConfig()),
+            NullLogger<DockerKoHRunner>.Instance);
+
         var res = await runner.PrepareGameAsync(Guid.NewGuid(), "kohr_secret", 256, CancellationToken.None);
-        Assert.NotNull(res.SecretName);
+        Assert.Equal(NetworkMode.Open, res.NetworkMode);
     }
 }

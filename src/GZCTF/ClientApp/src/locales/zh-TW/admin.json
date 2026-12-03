@@ -157,6 +157,7 @@
         },
         "network_mode": {
           "description": "公共網路存取",
+          "koh_game_description": "Game backends ignore this setting. Kubernetes isolates them so they can only reach the platform API; Docker uses the server setting KoHGameConfig:DockerNetworkMode (Open by default).",
           "label": "網路模式",
           "modes": {
             "custom": "自訂",

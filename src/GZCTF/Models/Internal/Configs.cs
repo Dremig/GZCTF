@@ -493,6 +493,13 @@ public class KoHGameConfig
     public string PlatformNamespace { get; set; } = "gzctf";
 
     public string? StorageClassName { get; set; }
+
+    /// <summary>
+    /// Docker network mode for KoH Game backend containers. Defaults to Open so the container
+    /// can reach <see cref="ApiBase"/>; set to Isolated or Custom only if the platform API is
+    /// reachable from that network.
+    /// </summary>
+    public NetworkMode DockerNetworkMode { get; set; } = NetworkMode.Open;
 }
 
 public class RegistrySet<T> : Dictionary<string, T>

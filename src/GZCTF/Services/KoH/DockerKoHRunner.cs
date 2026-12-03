@@ -2,19 +2,22 @@ using System.Formats.Tar;
 using System.Text;
 using Docker.DotNet;
 using Docker.DotNet.Models;
+using GZCTF.Models.Internal;
 using GZCTF.Services.Container.Provider;
+using Microsoft.Extensions.Options;
 using static GZCTF.Services.KoH.KoHRunnerConstants;
 
 namespace GZCTF.Services.KoH;
 
 public sealed class DockerKoHRunner(
     IContainerProvider<DockerClient, DockerMetadata> provider,
+    IOptions<KoHGameConfig> gameOptions,
     ILogger<DockerKoHRunner> logger) : IKoHRunner
 {
     public Task<KoHGameResources> PrepareGameAsync(Guid runId, string reporterToken, int storageLimit,
         CancellationToken token) =>
         Task.FromResult(new KoHGameResources(null, KoHRunnerConstants.GameVolumeName(runId),
-            KoHRunnerConstants.GameDataPath, NetworkMode.Open));
+            KoHRunnerConstants.GameDataPath, gameOptions.Value.DockerNetworkMode));
 
     public Task DeleteGameCredentialAsync(Guid runId, CancellationToken token) => Task.CompletedTask;
 
