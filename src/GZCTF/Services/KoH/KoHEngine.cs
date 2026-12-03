@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
 using GZCTF.Models;
 using GZCTF.Models.Data;
 using GZCTF.Models.Internal;
@@ -329,8 +331,10 @@ public sealed class KoHEngine(
         var game = await db.Games.AsNoTracking()
             .Where(g => g.Id == gameId)
             .Select(g => new GameKnobs(g.Id, g.EndTimeUtc, Math.Max(1, g.KoHTickSeconds),
-                Math.Max(1, g.KoHRefreshTicks), g.KoHHoldPointsPerTick))
+                Math.Max(1, g.KoHRefreshTicks), g.KoHHoldPointsPerTick, g.PrivateKey))
             .SingleAsync(token);
+
+        var checkKey = SHA256.HashData(Encoding.UTF8.GetBytes($"GZCTF@KoHCheck@{game.CheckSecret}"));
 
         var hills = await db.GameChallenges.AsNoTracking().IgnoreAutoIncludes()
             .Where(c => c.GameId == gameId && c.Type == ChallengeType.KingOfTheHill &&
@@ -348,7 +352,7 @@ public sealed class KoHEngine(
         {
             var round = latest;
             await Task.WhenAll(hills
-                .Where(hill => now >= round.EndsAt || now >= CheckDueAt(hill.Id, round))
+                .Where(hill => now >= round.EndsAt || now >= CheckDueAt(checkKey, hill.Id, round))
                 .Select(hill => CheckHillAsync(game, hill, round, token)));
         }
 
@@ -542,20 +546,18 @@ public sealed class KoHEngine(
     }
 
     /// <summary>
-    /// Stable per (hill, round) jitter, so teams cannot time their plants around a fixed check moment
+    /// Stable per (hill, round) jitter keyed with a per-game secret, so players cannot compute
+    /// or time their plants around the check moment
     /// </summary>
-    private static DateTimeOffset CheckDueAt(int challengeId, KoHRound round)
+    private static DateTimeOffset CheckDueAt(byte[] key, int challengeId, KoHRound round)
     {
         var tick = Math.Max(1.0, (round.EndsAt - round.StartedAt).TotalSeconds);
         var grace = Math.Min(GraceSeconds, tick * 0.5);
         var maxJitter = Math.Max(0.0, tick - grace - PollInterval.TotalSeconds);
         var jitter = Math.Min(CheckWindowFraction * tick, maxJitter);
 
-        uint hash;
-        unchecked
-        {
-            hash = (uint)(challengeId * 49979687) ^ (uint)(round.Id * 67867967);
-        }
+        var hash = BitConverter.ToUInt32(
+            HMACSHA256.HashData(key, Encoding.UTF8.GetBytes($"{challengeId}:{round.Id}:{round.Number}")), 0);
 
         return round.StartedAt.AddSeconds(grace + hash % 100000u / 100000.0 * jitter);
     }
@@ -665,7 +667,8 @@ public sealed class KoHEngine(
         DateTimeOffset EndTimeUtc,
         int TickSeconds,
         int RefreshTicks,
-        double HoldPointsPerTick);
+        double HoldPointsPerTick,
+        string CheckSecret);
 
     private sealed record Hill(
         int Id,

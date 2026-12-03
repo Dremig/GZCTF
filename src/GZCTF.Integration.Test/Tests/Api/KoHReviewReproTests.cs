@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using GZCTF.Integration.Test.Base;
 using GZCTF.Models;
@@ -127,11 +128,14 @@ public class KoHReviewReproTests(GZCTFApplicationFactory factory, ITestOutputHel
             BindingFlags.Static | BindingFlags.NonPublic);
         Assert.NotNull(checkDueAtMethod);
 
-        var actual = (DateTimeOffset)checkDueAtMethod!.Invoke(null, [challengeId, round])!;
+        var key = RandomNumberGenerator.GetBytes(32);
+        var actual = (DateTimeOffset)checkDueAtMethod!.Invoke(null, [key, challengeId, round])!;
+        var second = (DateTimeOffset)checkDueAtMethod.Invoke(null, [key, challengeId, round])!;
         var predicted = PredictCheckDueAt(challengeId, round.Id, startedAt, endsAt);
 
         output.WriteLine($"actual={actual:O}");
         output.WriteLine($"predicted={predicted:O}");
+        Assert.Equal(actual, second);
         Assert.NotEqual(predicted, actual);
     }
 

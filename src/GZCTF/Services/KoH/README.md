@@ -33,7 +33,7 @@ Hills are torn down when the game ends or the challenge is disabled. Scores are 
 
 ## Scoring a hill
 
-Each round, at a jittered time inside the tick, the engine runs one check per hill:
+Each round, at a jittered time inside the tick, the engine runs one check per hill. The jitter offset is keyed with a per-game secret so players cannot predict when the check runs:
 
 1. **Functional check** in a short-lived container or pod that can reach the hill (see [Network design](#network-design)). A custom image (`GameChallenge.KoHCheckerImage`) receives `GZCTF_ACTION`, `GZCTF_TARGET_IP`, `GZCTF_TARGET_PORT`, `GZCTF_ROUND` and `GZCTF_CHALLENGE_ID`, and reports through its exit code. Without an image, a built-in `nc -z` TCP probe is used, which can only report Ok or Offline.
 2. **Marker read** of `/koh/king`, trimmed and matched against the tokens of the current window. On Docker this uses the archive API, so the image needs no tools. On Kubernetes it execs in the pod, so the image needs `sh`, `head`, `base64` and `tr`.
