@@ -19,12 +19,16 @@ After at least one team is registered, a background thread simulates game progre
 `DEMO_AUTO_REPORT_SECONDS` seconds (default `60`) and reports automatically. Snapshot mode updates
 `main`; RoundSum mode creates a new `round-N` settlement unit.
 
-State and pending requests are stored in `state.json` under the mounted data directory.
+State, pending requests, per-team capture counts and the recent event feed are stored in
+`state.json` under the mounted data directory.
 
 The same image also works as a Classic hill: when no reporter token is injected, the page writes a
 submitted control token directly to `/koh/king`.
 
-The page exposes a token form, current scores and automatic reporting status.
+In Game mode the page is presented as a live operations console: it shows the scoring and
+settlement rules, the next automatic settlement countdown, platform connectivity, the live
+leaderboard and recent manual/automatic control events. Classic mode uses the same console to
+present the current marker state.
 
 ```sh
 docker build --platform linux/amd64 -t gzctf/koh-game-demo:local .
