@@ -17,7 +17,8 @@ public class KoHRepository(
     private const int MaxTimelinePoints = 200;
 
     public Task<bool> HasHills(int gameId, CancellationToken token = default) =>
-        Context.GameChallenges.AnyAsync(c => c.GameId == gameId && c.Type == ChallengeType.KingOfTheHill, token);
+        Context.GameChallenges.AnyAsync(c => c.GameId == gameId && c.IsEnabled &&
+                                             c.Type == ChallengeType.KingOfTheHill, token);
 
     public async Task<KoHTokenModel> GetToken(Game game, int participationId, CancellationToken token = default)
     {
@@ -521,8 +522,7 @@ public class KoHRepository(
     private Task<List<HillBrief>> BoardHills(int gameId, CancellationToken token) =>
         Context.GameChallenges
             .IgnoreAutoIncludes()
-            .Where(c => c.GameId == gameId && c.Type == ChallengeType.KingOfTheHill &&
-                        ((c.KoHMode == KoHMode.Classic && c.IsEnabled) || c.KoHMode == KoHMode.Game))
+            .Where(c => c.GameId == gameId && c.IsEnabled && c.Type == ChallengeType.KingOfTheHill)
             .OrderBy(c => c.Category).ThenBy(c => c.Id)
             .Select(c => new HillBrief(c.Id, c.Title, c.Category, c.KoHMode, c.CurrentKoHGameRunId))
             .ToListAsync(token);

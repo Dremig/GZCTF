@@ -444,6 +444,30 @@ public class KoHGameApiTests(GZCTFApplicationFactory factory)
         }
     }
 
+    [Fact]
+    public async Task DisabledKoHChallenge_IsExcludedFromPublicBoardAndTimeline()
+    {
+        var setup = await CreateSetup(KoHGameResultType.Rank, KoHGameSettlement.RoundSum);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var challenge = await db.GameChallenges.SingleAsync(c => c.Id == setup.ChallengeId);
+        challenge.IsEnabled = false;
+        await db.SaveChangesAsync();
+
+        var repository = scope.ServiceProvider.GetRequiredService<IKoHRepository>();
+        var game = await db.Games.SingleAsync(g => g.Id == setup.GameId);
+
+        Assert.False(await repository.HasHills(game.Id));
+
+        var board = await repository.GetScoreboard(game);
+        Assert.Empty(board.Hills);
+        Assert.All(board.Teams, team => Assert.Empty(team.Hills));
+
+        var timeline = await repository.GetTimeline(game);
+        Assert.All(timeline.Teams, team => Assert.Empty(team.Items));
+    }
+
     private HttpClient CreateReporterClient(string reporter)
     {
         var client = factory.CreateClient();

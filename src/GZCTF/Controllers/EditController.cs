@@ -851,6 +851,8 @@ public class EditController(
 
         // Always flush scoreboard
         await cacheHelper.FlushScoreboardCache(game.Id, token);
+        await cacheHelper.RemoveAsync(CacheKey.KoHScoreboard(game.Id), token);
+        await cacheHelper.RemoveAsync(CacheKey.KoHTimeline(game.Id), token);
 
         return Ok(ChallengeEditDetailModel.FromChallenge(res));
     }
@@ -972,6 +974,8 @@ public class EditController(
 
         // Always flush scoreboard
         await cacheHelper.FlushScoreboardCache(id, token);
+        await cacheHelper.RemoveAsync(CacheKey.KoHScoreboard(id), token);
+        await cacheHelper.RemoveAsync(CacheKey.KoHTimeline(id), token);
 
         return Ok();
     }
