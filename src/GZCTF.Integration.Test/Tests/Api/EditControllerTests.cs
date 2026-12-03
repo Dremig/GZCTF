@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using GZCTF.Integration.Test.Base;
 using GZCTF.Models;
 using GZCTF.Models.Data;
@@ -685,5 +686,56 @@ public class EditControllerTests(GZCTFApplicationFactory factory, ITestOutputHel
             .Where(p => p.GameId == gameId)
             .ToListAsync();
         Assert.Empty(participationsAfterDelete);
+    }
+
+    /// <summary>
+    /// The admin edit page PUTs back the object it got from GET. That must work for non-KoH challenges.
+    /// </summary>
+    [Fact]
+    public async Task UpdateGameChallenge_RoundTripEditDetail_ForNonKoHChallenge_ShouldSucceed()
+    {
+        const string adminPassword = "Admin@Pass123";
+        var adminUser = await TestDataSeeder.CreateUserAsync(factory.Services,
+            TestDataSeeder.RandomName(), adminPassword, role: Role.Admin);
+        var game = await TestDataSeeder.CreateGameAsync(factory.Services, "KoH Mode Round Trip Game");
+        var challenge = await TestDataSeeder.CreateStaticChallengeAsync(factory.Services, game.Id,
+            "Round Trip Static", "flag{round_trip}", originalScore: 100);
+
+        using var adminClient = factory.CreateClient();
+        var login = await adminClient.PostAsJsonAsync("/api/Account/LogIn",
+            new LoginModel { UserName = adminUser.UserName, Password = adminPassword });
+        login.EnsureSuccessStatusCode();
+
+        var url = $"/api/Edit/Games/{game.Id}/Challenges/{challenge.Id}";
+        var detail = await adminClient.GetFromJsonAsync<JsonObject>(url);
+        Assert.NotNull(detail);
+        Assert.Equal("Classic", detail!["koHMode"]?.GetValue<string>());
+
+        // Same shape as Index.tsx onUpdate: the whole detail object, isEnabled left out
+        detail.Remove("isEnabled");
+        var response = await adminClient.PutAsJsonAsync(url, detail);
+        output.WriteLine(await response.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateGameChallenge_GameKoHModeOnNonKoHChallenge_ShouldReturnBadRequest()
+    {
+        const string adminPassword = "Admin@Pass123";
+        var adminUser = await TestDataSeeder.CreateUserAsync(factory.Services,
+            TestDataSeeder.RandomName(), adminPassword, role: Role.Admin);
+        var game = await TestDataSeeder.CreateGameAsync(factory.Services, "KoH Mode Reject Game");
+        var challenge = await TestDataSeeder.CreateStaticChallengeAsync(factory.Services, game.Id,
+            "Reject Game Mode Static", "flag{reject_game_mode}", originalScore: 100);
+
+        using var adminClient = factory.CreateClient();
+        var login = await adminClient.PostAsJsonAsync("/api/Account/LogIn",
+            new LoginModel { UserName = adminUser.UserName, Password = adminPassword });
+        login.EnsureSuccessStatusCode();
+
+        var url = $"/api/Edit/Games/{game.Id}/Challenges/{challenge.Id}";
+        var response = await adminClient.PutAsJsonAsync(url, new { koHMode = "Game" });
+        output.WriteLine(await response.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }

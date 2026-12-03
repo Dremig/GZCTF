@@ -804,8 +804,15 @@ public class EditController(
             !model.IsValidFlagTemplate())
             return BadRequest(new RequestResponse(localizer[nameof(Resources.Program.Challenge_FlagTooTrivial)]));
 
-        if (res.Type != ChallengeType.KingOfTheHill && model.KoHMode is not null)
-            return BadRequest(new RequestResponse(localizer[nameof(Resources.Program.KoHGame_InvalidConfiguration)]));
+        // The admin edit page round-trips ChallengeEditDetailModel, whose KoHMode is never null
+        // (Classic by default), so only a non-default mode is invalid on a non-KoH challenge.
+        if (res.Type != ChallengeType.KingOfTheHill)
+        {
+            if (model.KoHMode is { } mode && mode != KoHMode.Classic)
+                return BadRequest(new RequestResponse(localizer[nameof(Resources.Program.KoHGame_InvalidConfiguration)]));
+
+            model.KoHMode = null;
+        }
 
         if (!await kohGameService.PrepareModeChangeAsync(res, model.KoHMode, token))
             return BadRequest(new RequestResponse(localizer[nameof(Resources.Program.KoHGame_ModeHasHistory)]));

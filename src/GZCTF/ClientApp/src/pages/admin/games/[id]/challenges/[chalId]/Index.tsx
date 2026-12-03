@@ -103,6 +103,8 @@ const GameChallengeEdit: FC = () => {
     try {
       const res = await api.edit.editUpdateGameChallenge(numId, numCId, {
         ...challenge,
+        // koHMode only applies to KoH challenges
+        koHMode: type === ChallengeType.KingOfTheHill ? challenge.koHMode : undefined,
         deadlineUtc: deadline ? deadline.valueOf() : 0,
         isEnabled: undefined,
       })
