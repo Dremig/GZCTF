@@ -1,4 +1,5 @@
 using System.Net.Mime;
+using GZCTF.Models;
 using GZCTF.Models.Request.Game;
 using GZCTF.Services.KoH;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +19,7 @@ public class KoHController(IKoHGameService gameService, IStringLocalizer<Program
     /// Verifies a team's existing participation token for this Game challenge.
     /// </summary>
     [HttpPost("verify-team")]
+    [RequestSizeLimit(Limits.MaxKoHTeamVerifyBodyBytes)]
     [ProducesResponseType(typeof(KoHTeamVerificationModel), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(RequestResponse<KoHGameError>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(RequestResponse<KoHGameError>), StatusCodes.Status401Unauthorized)]
@@ -33,6 +35,7 @@ public class KoHController(IKoHGameService gameService, IStringLocalizer<Program
     /// Accepts a complete version of one settlement unit.
     /// </summary>
     [HttpPut("results/{roundId}")]
+    [RequestSizeLimit(Limits.MaxKoHGameReportBodyBytes)]
     [ProducesResponseType(typeof(KoHGameReportResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(RequestResponse<KoHGameError>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(RequestResponse<KoHGameError>), StatusCodes.Status401Unauthorized)]

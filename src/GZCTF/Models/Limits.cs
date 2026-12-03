@@ -101,4 +101,24 @@ public static class Limits
     /// 分组名称最大长度
     /// </summary>
     public const int MaxDivisionNameLength = 31;
+
+    /// <summary>
+    /// KoH 队伍凭据最大长度
+    /// </summary>
+    public const int MaxKoHTeamTokenLength = 512;
+
+    /// <summary>
+    /// 单个 KoH Game 结算单元允许提交的最大队伍数
+    /// </summary>
+    public const int MaxKoHGameReportResults = 4096;
+
+    /// <summary>
+    /// KoH 队伍验证请求体最大字节数
+    /// </summary>
+    public const long MaxKoHTeamVerifyBodyBytes = 16 * 1024;
+
+    /// <summary>
+    /// KoH Game 结果请求体最大字节数
+    /// </summary>
+    public const long MaxKoHGameReportBodyBytes = 512 * 1024;
 }

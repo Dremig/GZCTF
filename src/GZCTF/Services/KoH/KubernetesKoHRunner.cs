@@ -89,6 +89,19 @@ public sealed class KubernetesKoHRunner(
         }
     }
 
+    public async Task DeleteGameVolumeAsync(Guid runId, CancellationToken token)
+    {
+        try
+        {
+            await provider.GetProvider().CoreV1.DeleteNamespacedPersistentVolumeClaimAsync(
+                KoHRunnerConstants.GameVolumeName(runId), Namespace, cancellationToken: token);
+        }
+        catch (HttpOperationException e) when (e.Response?.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            // The persistent volume claim was already removed.
+        }
+    }
+
     public async Task<bool> IsRunningAsync(string containerId, CancellationToken token)
     {
         try

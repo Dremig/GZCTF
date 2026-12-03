@@ -51,53 +51,7 @@ public static class RateLimiter
     public static void ConfigureRateLimiter(RateLimiterOptions options)
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-        {
-            var authorization = context.Request.Headers.Authorization.ToString();
-            if (context.Request.Path.StartsWithSegments("/api/koh") &&
-                authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) &&
-                authorization.Length is > 23 and < 512)
-            {
-                var partition = $"koh:{authorization[7..].Trim().ToSHA256String()}";
-                return RateLimitPartition.GetSlidingWindowLimiter(partition,
-                    _ => new()
-                    {
-                        QueueLimit = 60,
-                        PermitLimit = 150,
-                        Window = TimeSpan.FromMinutes(1),
-                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                        SegmentsPerWindow = 6
-                    });
-            }
-
-            var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-            if (userId is not null)
-                return RateLimitPartition.GetSlidingWindowLimiter(userId,
-                    _ => new()
-                    {
-                        QueueLimit = 60,
-                        PermitLimit = 150,
-                        Window = TimeSpan.FromMinutes(1),
-                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                        SegmentsPerWindow = 6
-                    });
-
-            var address = context.Connection.RemoteIpAddress;
-
-            if (address is null || IPAddress.IsLoopback(address))
-                return RateLimitPartition.GetNoLimiter(IPAddress.Loopback.ToString());
-
-            return RateLimitPartition.GetSlidingWindowLimiter(address.ToString(),
-                _ => new()
-                {
-                    QueueLimit = 60,
-                    PermitLimit = 150,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                    SegmentsPerWindow = 6
-                });
-        });
+        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(GetPartition);
         options.OnRejected = async (context, cancellationToken) =>
         {
             context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -154,4 +108,44 @@ public static class RateLimiter
             o.ReplenishmentPeriod = TimeSpan.FromSeconds(5);
         });
     }
+
+    internal static RateLimitPartition<string> GetPartition(HttpContext context)
+    {
+        var address = context.Connection.RemoteIpAddress;
+        var isLoopback = address is null || IPAddress.IsLoopback(address);
+
+        // Reporter credentials are attacker-controlled input. Partitioning by the presented token
+        // would let an unauthenticated caller mint a fresh quota for every invalid value.
+        if (context.Request.Path.StartsWithSegments("/api/koh"))
+        {
+            if (isLoopback)
+                return RateLimitPartition.GetNoLimiter(IPAddress.Loopback.ToString());
+
+            return CreateAddressPartition($"koh:{NormalizeAddress(address!)}");
+        }
+
+        var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (userId is not null)
+            return CreateAddressPartition(userId);
+
+        if (isLoopback)
+            return RateLimitPartition.GetNoLimiter(IPAddress.Loopback.ToString());
+
+        return CreateAddressPartition(NormalizeAddress(address!));
+    }
+
+    private static RateLimitPartition<string> CreateAddressPartition(string partition) =>
+        RateLimitPartition.GetSlidingWindowLimiter(partition,
+            _ => new()
+            {
+                QueueLimit = 60,
+                PermitLimit = 150,
+                Window = TimeSpan.FromMinutes(1),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                SegmentsPerWindow = 6
+            });
+
+    private static string NormalizeAddress(IPAddress address) =>
+        (address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address).ToString();
 }

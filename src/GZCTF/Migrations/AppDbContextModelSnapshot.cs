@@ -921,6 +921,9 @@ namespace GZCTF.Migrations
                     b.Property<DateTimeOffset>("ReporterUpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("ResourcesDeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<byte>("ResultType")
                         .HasColumnType("smallint");
 

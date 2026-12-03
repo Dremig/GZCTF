@@ -18,6 +18,19 @@ public sealed class DockerKoHRunner(
 
     public Task DeleteGameCredentialAsync(Guid runId, CancellationToken token) => Task.CompletedTask;
 
+    public async Task DeleteGameVolumeAsync(Guid runId, CancellationToken token)
+    {
+        try
+        {
+            await provider.GetProvider().Volumes.RemoveAsync(
+                KoHRunnerConstants.GameVolumeName(runId), false, token);
+        }
+        catch (DockerApiException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            // The volume was already removed.
+        }
+    }
+
     public async Task<bool> IsRunningAsync(string containerId, CancellationToken token)
     {
         try

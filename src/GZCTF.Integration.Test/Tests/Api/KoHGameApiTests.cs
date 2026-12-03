@@ -2,22 +2,69 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Docker.DotNet;
+using Docker.DotNet.Models;
 using GZCTF.Integration.Test.Base;
 using GZCTF.Models;
 using GZCTF.Models.Data;
 using GZCTF.Models.Request.Game;
 using GZCTF.Repositories.Interface;
+using GZCTF.Services.Container.Provider;
 using GZCTF.Services.KoH;
 using GZCTF.Utils;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using Xunit.Sdk;
 
 namespace GZCTF.Integration.Test.Tests.Api;
 
 [Collection(nameof(IntegrationTestCollection))]
 public class KoHGameApiTests(GZCTFApplicationFactory factory)
 {
+    [Fact]
+    public async Task RemovingChallenge_DeletesArchivedGameVolume()
+    {
+        var setup = await CreateSetup(KoHGameResultType.Score, KoHGameSettlement.RoundSum);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var run = await db.KoHGameRuns.SingleAsync(r => r.ChallengeId == setup.ChallengeId);
+        var volumeName = $"koh-game-data-{run.Id:N}";
+        var provider = scope.ServiceProvider
+            .GetService<IContainerProvider<DockerClient, DockerMetadata>>();
+
+        if (provider is null)
+            throw SkipException.ForSkip("Docker volume cleanup is only applicable to the Docker provider.");
+
+        var docker = provider.GetProvider();
+        await docker.Volumes.CreateAsync(new VolumesCreateParameters { Name = volumeName });
+
+        try
+        {
+            var challengeRepository = scope.ServiceProvider.GetRequiredService<IGameChallengeRepository>();
+            var challenge = await challengeRepository.GetChallenge(setup.GameId, setup.ChallengeId);
+            Assert.NotNull(challenge);
+
+            await challengeRepository.RemoveChallenge(challenge, true);
+
+            var error = await Assert.ThrowsAsync<DockerApiException>(() =>
+                docker.Volumes.InspectAsync(volumeName));
+            Assert.Equal(HttpStatusCode.NotFound, error.StatusCode);
+        }
+        finally
+        {
+            try
+            {
+                await docker.Volumes.RemoveAsync(volumeName, true);
+            }
+            catch (DockerApiException error) when (error.StatusCode == HttpStatusCode.NotFound)
+            {
+                // The production cleanup path already removed it.
+            }
+        }
+    }
+
     [Fact]
     public async Task SnapshotReport_HandlesRetriesConflictsAndDeadline()
     {

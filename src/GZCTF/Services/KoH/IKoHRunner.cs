@@ -46,6 +46,11 @@ public interface IKoHRunner
         CancellationToken token);
 
     public Task DeleteGameCredentialAsync(Guid runId, CancellationToken token);
+
+    /// <summary>
+    /// Deletes the persistent volume used by one archived Game run.
+    /// </summary>
+    public Task DeleteGameVolumeAsync(Guid runId, CancellationToken token);
 }
 
 internal static class KoHRunnerConstants

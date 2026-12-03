@@ -312,7 +312,9 @@ public sealed class KoHGameService(
 
     private static NormalizedReport? Normalize(KoHGameRun run, string roundId, KoHGameReportRequest request)
     {
-        if (request.Revision <= 0 || request.Results is null || !KoHGameScoring.IsValidRoundId(roundId) ||
+        if (request.Revision <= 0 || request.Results is null ||
+            request.Results.Count > Limits.MaxKoHGameReportResults ||
+            !KoHGameScoring.IsValidRoundId(roundId) ||
             (run.Settlement == KoHGameSettlement.Snapshot && roundId != SnapshotRoundId))
             return null;
 

@@ -51,6 +51,11 @@ public class KoHGameRun
 
     public DateTimeOffset? InjectedDeadlineUtc { get; set; }
 
+    /// <summary>
+    /// When the archived run's credential and persistent volume were deleted.
+    /// </summary>
+    public DateTimeOffset? ResourcesDeletedAt { get; set; }
+
     public Guid? ContainerId { get; set; }
 
     public Container? Container { get; set; }

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using GZCTF.Models;
 
 namespace GZCTF.Models.Request.Game;
 
@@ -8,17 +9,26 @@ public class KoHTeamVerificationRequest
 {
     [Required]
     [MinLength(1)]
+    [MaxLength(Limits.MaxKoHTeamTokenLength)]
     public string TeamToken { get; set; } = string.Empty;
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public class KoHGameReportRequest
+public class KoHGameReportRequest : IValidatableObject
 {
     [Range(1, int.MaxValue)]
     public int Revision { get; set; }
 
     [Required]
     public List<KoHGameReportItem>? Results { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Results is { Count: > Limits.MaxKoHGameReportResults })
+            yield return new ValidationResult(
+                $"A settlement unit cannot contain more than {Limits.MaxKoHGameReportResults} results.",
+                [nameof(Results)]);
+    }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

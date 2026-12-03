@@ -1,12 +1,16 @@
 ﻿using GZCTF.Models.Request.Edit;
 using GZCTF.Repositories.Interface;
+using GZCTF.Services.Container.Manager;
+using GZCTF.Services.KoH;
 using Microsoft.EntityFrameworkCore;
 
 namespace GZCTF.Repositories;
 
 public class GameChallengeRepository(
     AppDbContext context,
-    IBlobRepository blobRepository
+    IBlobRepository blobRepository,
+    IContainerManager containerManager,
+    IKoHRunner kohRunner
 ) : RepositoryBase(context),
     IGameChallengeRepository
 {
@@ -67,6 +71,10 @@ public class GameChallengeRepository(
 
     public async Task RemoveChallenge(GameChallenge challenge, bool save = true, CancellationToken token = default)
     {
+        await using var transaction = save && Context.Database.CurrentTransaction is null
+            ? await Context.Database.BeginTransactionAsync(token)
+            : null;
+
         await blobRepository.DeleteAttachment(challenge.Attachment, token);
 
         await LoadFlags(challenge, token);
@@ -76,17 +84,52 @@ public class GameChallengeRepository(
             foreach (var flag in challenge.Flags)
                 await blobRepository.DeleteAttachment(flag.Attachment, token);
 
-        // Removing the challenge cascades to its hill record, the container reaper takes it from there
         if (challenge.Type.IsKingOfTheHill())
+        {
+            var gameRuns = await Context.KoHGameRuns
+                .Include(r => r.Container)
+                .Where(r => r.ChallengeId == challenge.Id)
+                .ToArrayAsync(token);
+
+            foreach (var run in gameRuns)
+            {
+                if (run.Container is { } container)
+                {
+                    await containerManager.DestroyContainerAsync(container, token);
+                    run.Container = null;
+                    run.ContainerId = null;
+                    Context.Containers.Remove(container);
+                }
+
+                if (run.ResourcesDeletedAt is null)
+                {
+                    await kohRunner.DeleteGameCredentialAsync(run.Id, token);
+                    await kohRunner.DeleteGameVolumeAsync(run.Id, token);
+                    run.ResourcesDeletedAt = DateTimeOffset.UtcNow;
+                }
+            }
+
+            challenge.CurrentKoHGameRun = null;
+            challenge.CurrentKoHGameRunId = null;
+            Context.KoHGameRuns.RemoveRange(gameRuns);
+            await Context.SaveChangesAsync(token);
+
+            // Removing the challenge cascades to its Classic hill record; the reaper handles any
+            // container which could not be destroyed immediately.
             await Context.Containers
                 .Where(c => Context.KoHTargets.Any(t => t.ChallengeId == challenge.Id && t.ContainerId == c.Id))
                 .ExecuteUpdateAsync(c => c.SetProperty(x => x.ExpectStopAt, DateTimeOffset.UtcNow), token);
+        }
 
         Context.RemoveRange(challenge.Flags);
         Context.Remove(challenge);
 
         if (save)
+        {
             await SaveAsync(token);
+            if (transaction is not null)
+                await transaction.CommitAsync(token);
+        }
     }
 
     public async Task<TaskStatus> RemoveFlag(GameChallenge challenge, int flagId, CancellationToken token = default)

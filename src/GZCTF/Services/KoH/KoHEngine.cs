@@ -262,10 +262,13 @@ public sealed class KoHEngine(
         CancellationToken token)
     {
         var stale = await db.KoHGameRuns.Include(r => r.Container)
-            .Where(r => r.ContainerId != null && (r.ReplacedAt != null || r.ReporterRevokedAt != null ||
-                                                  r.Challenge.KoHMode != KoHMode.Game ||
-                                                  !r.Challenge.IsEnabled || r.Challenge.Game.EndTimeUtc < now ||
-                                                  r.Challenge.CurrentKoHGameRunId != r.Id))
+            .Where(r =>
+                (r.ContainerId != null && (r.ReplacedAt != null || r.ReporterRevokedAt != null ||
+                                           r.Challenge.KoHMode != KoHMode.Game ||
+                                           !r.Challenge.IsEnabled || r.Challenge.Game.EndTimeUtc < now ||
+                                           r.Challenge.CurrentKoHGameRunId != r.Id)) ||
+                (r.ResourcesDeletedAt == null &&
+                 (r.ReplacedAt != null || r.Challenge.Game.EndTimeUtc < now)))
             .ToListAsync(token);
 
         if (stale.Count == 0)
@@ -275,9 +278,22 @@ public sealed class KoHEngine(
         var runner = scope.ServiceProvider.GetRequiredService<IKoHRunner>();
         foreach (var run in stale)
         {
-            await DestroyGameContainerAsync(db, manager, run, token);
+            var deleteResources = run.ResourcesDeletedAt is null &&
+                                  (run.ReplacedAt is not null || run.Challenge.Game.EndTimeUtc < now);
+
+            if (run.Container is not null)
+                await DestroyGameContainerAsync(db, manager, run, token);
+
             await runner.DeleteGameCredentialAsync(run.Id, token);
-            logger.SystemLog($"KoH Game container destroyed for challenge {run.ChallengeId}",
+
+            if (deleteResources)
+            {
+                await runner.DeleteGameVolumeAsync(run.Id, token);
+                run.ResourcesDeletedAt = now;
+                await db.SaveChangesAsync(token);
+            }
+
+            logger.SystemLog($"KoH Game runtime cleaned for challenge {run.ChallengeId}",
                 TaskStatus.Success, LogLevel.Information);
         }
     }
