@@ -628,7 +628,8 @@ public sealed class KoHEngine(
 
         var anchor = KoHScoring.AnchorRound(round, game.RefreshTicks);
         return await db.KoHTokens
-            .Where(t => t.RoundNumber == anchor && t.Token == marker && t.Participation.GameId == game.Id)
+            .Where(t => t.RoundNumber == anchor && t.Token == marker && t.Participation.GameId == game.Id &&
+                        t.Participation.Status == ParticipationStatus.Accepted)
             .Select(t => (int?)t.ParticipationId)
             .FirstOrDefaultAsync(token);
     }
