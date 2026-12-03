@@ -55,6 +55,37 @@ public class KoHReviewReproTests(GZCTFApplicationFactory factory, ITestOutputHel
     }
 
     [Fact]
+    public async Task Classic_KingThatBreaksItsHealthyHill_IsPenalized()
+    {
+        var user = await TestDataSeeder.CreateUserAsync(factory.Services, TestDataSeeder.RandomName(), "User@Pass123");
+        var team = await TestDataSeeder.CreateTeamAsync(factory.Services, user.Id, TestDataSeeder.RandomName());
+        var game = await TestDataSeeder.CreateGameAsync(factory.Services, TestDataSeeder.RandomName());
+        var king = await TestDataSeeder.JoinGameAsync(factory.Services, game.Id, team.Id, user.Id);
+
+        var (challengeId, roundId) = await SeedClassicHill(game.Id, roundNumber: 1, refreshTicks: 1000);
+        const string token = "koh_healthy_then_broken_token";
+        await AddToken(king.Id, roundId, roundNumber: 1, token);
+
+        var runner = new FakeKoHRunner { Status = KoHCheckStatus.Ok, Marker = token };
+        await RunEnginePass(game.Id, runner);
+
+        await ExpireLatestRound(game.Id);
+        runner.Status = KoHCheckStatus.Mumble;
+        await RunEnginePass(game.Id, runner);
+
+        await ExpireLatestRound(game.Id);
+        await RunEnginePass(game.Id, runner);
+
+        var results = await LoadResults(challengeId);
+        Assert.Equal(3, results.Count);
+        Assert.Equal(KoHCheckStatus.Ok, results[0].Status);
+        Assert.Equal(1, results[0].HoldCredit);
+        Assert.Equal(0, results[0].Penalty);
+        Assert.Equal(1, results[1].Penalty);
+        Assert.Equal(1, results[2].Penalty);
+    }
+
+    [Fact]
     public async Task Repro_Classic_SuspendedTeamStillControlsHill()
     {
         var user = await TestDataSeeder.CreateUserAsync(factory.Services, TestDataSeeder.RandomName(), "User@Pass123");

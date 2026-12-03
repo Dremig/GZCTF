@@ -592,14 +592,15 @@ public sealed class KoHEngine(
             var freshlyElected = false;
             if (controller is { } king && outcome.Status != KoHCheckStatus.Ok)
             {
-                // Looking back two ticks stops a team from re-arming the grace by dropping
-                // the marker every other tick
-                var recent = await db.KoHControlResults
-                    .Where(r => r.ChallengeId == hill.Id
-                                && (r.Round.Number == round.Number - 1 || r.Round.Number == round.Number - 2))
-                    .Select(r => r.ControllingParticipationId)
-                    .ToListAsync(token);
-                freshlyElected = recent.All(c => c != king);
+                // Only a team that held this hill while it was healthy in the current refresh window can have
+                // broken it. Counting Ok rounds only stops others from framing a team by planting its token
+                // on a hill they broke themselves.
+                var windowStart = KoHScoring.AnchorRound(round.Number, game.RefreshTicks);
+                var heldHealthy = await db.KoHControlResults.AnyAsync(r =>
+                    r.ChallengeId == hill.Id && r.ControllingParticipationId == king &&
+                    r.Status == KoHCheckStatus.Ok &&
+                    r.Round.Number >= windowStart && r.Round.Number < round.Number, token);
+                freshlyElected = !heldHealthy;
             }
 
             var (hold, penalty) =

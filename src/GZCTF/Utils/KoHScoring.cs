@@ -42,8 +42,9 @@ public static class KoHScoring
 
     /// <summary>
     /// Score delta of the tick for whoever holds the marker, as (HoldCredit, Penalty).
-    /// A freshly elected king is not punished for damage left by the previous holder, and
-    /// a checker or infrastructure fault is never debited to anyone.
+    /// When <paramref name="freshlyElected"/> is true (the king did not hold this hill while it was
+    /// healthy in the current refresh window), it is not punished for damage left by others.
+    /// A checker or infrastructure fault is never debited to anyone.
     /// </summary>
     public static (double HoldCredit, double Penalty) TickDelta(
         bool hasKing, KoHCheckStatus status, double holdPointsPerTick, bool freshlyElected)

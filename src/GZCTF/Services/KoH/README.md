@@ -46,7 +46,7 @@ Each round, at a jittered time inside the tick, the engine runs one check per hi
 | Yes | Mumble (exit 1) or Offline (exit 2) | 0 | 1 |
 | Yes | InternalError (any other exit, or platform fault) | 0 | 0 |
 
-A king who did not hold the hill in either of the previous two ticks gets no penalty on a broken hill, so nobody pays for damage left by the previous holder. Two ticks rather than one stops a team from re-arming this grace by dropping the marker every other tick.
+A king is penalized for a broken hill only if it held that hill with an `Ok` verdict earlier in the current refresh window. Nobody pays for damage left by others, and a team cannot be framed by someone planting its token on a hill the framer broke. Remaining limitation: a team that legitimately held the hill while healthy earlier in the window can still be framed later in that same window.
 
 ## Network design
 

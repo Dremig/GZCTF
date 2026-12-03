@@ -94,7 +94,7 @@
           "board": "King of the Hill points are shown on their own scoreboard tab and are not added to the jeopardy score.",
           "check": "Once per tick, at a random moment in roughly the first half of the tick, the platform reads /koh/king and checks that the service works.",
           "fault": "A checker or platform fault (InternalError) never gives or takes points.",
-          "grace": "If you did not hold the hill in either of the two previous ticks, you are not penalized for a broken hill.",
+          "grace": "You are only penalized for a broken hill if your team held it while it was healthy earlier in the current reset window, so nobody pays for damage left by others.",
           "hold": "If your token is there and the service is healthy, your team earns the game's points per tick.",
           "penalty": "If your token is there and the service is broken (Mumble or Offline), your team loses 1 point for that tick.",
           "title": "How scoring works"
@@ -128,7 +128,7 @@
         "holder": "Current holder",
         "holder_tip": "The team that held the hill at the last scored check.",
         "penalty": "Broken-hill penalty",
-        "penalty_tip": "A flat 1 point is lost each tick you hold a broken hill (Mumble or Offline). A checker or platform fault never costs points, and a team that did not hold the hill in either of the two previous ticks is not charged.",
+        "penalty_tip": "A flat 1 point is lost each tick you hold a broken hill (Mumble or Offline), but only if your team held it while healthy earlier in the current reset window. A checker or platform fault never costs points.",
         "refresh": "{{ticks}}-tick reset",
         "refresh_tip": "Hills are reset to their base image at this interval, so footholds and patches do not accumulate.",
         "status": "Hill status",
