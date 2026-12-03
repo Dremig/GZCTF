@@ -27,7 +27,7 @@ Hills are torn down when the game ends or the challenge is disabled. Scores are 
 ## Rounds, windows and tokens
 
 - A **tick** lasts `Game.KoHTickSeconds` (default 60). Round 1 starts as soon as the game starts.
-- A **refresh window** is `Game.KoHRefreshTicks` rounds (default 5): rounds 1-5, 6-10, and so on.
+- A **refresh window** is `Game.KoHRefreshTicks` rounds (default 5): rounds 1-5, 6-10, and so on. `KoHRefreshTicks` is locked once the first round exists, so already-minted tokens stay aligned with their window anchor.
 - At each window start, every accepted team gets one random `koh_...` token. It is valid on every hill of the game until the window ends.
 - When a new window starts, each hill is destroyed and relaunched from its base image, wiping footholds and the marker. The first window uses the initial launch. A failed relaunch is retried on the next pass.
 

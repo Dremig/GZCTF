@@ -1157,4 +1157,7 @@
   <data name="KoHGame_ModeHasHistory" xml:space="preserve">
     <value>A KoH challenge with historical results cannot change mode directly</value>
   </data>
+  <data name="KoH_RefreshTicksLocked" xml:space="preserve">
+    <value>The KoH refresh window cannot be changed after the first round has started</value>
+  </data>
 </root>

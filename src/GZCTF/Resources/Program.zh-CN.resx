@@ -1157,4 +1157,7 @@
   <data name="KoHGame_ModeHasHistory" xml:space="preserve">
     <value>已有历史成绩的 KoH 题目不能直接切换模式</value>
   </data>
+  <data name="KoH_RefreshTicksLocked" xml:space="preserve">
+    <value>KoH 首轮开始后不能再修改刷新周期</value>
+  </data>
 </root>

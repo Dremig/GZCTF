@@ -10,6 +10,11 @@ public interface IKoHRepository : IRepository
     public Task<bool> HasHills(int gameId, CancellationToken token = default);
 
     /// <summary>
+    /// Whether at least one King of the Hill round has been created for the game
+    /// </summary>
+    public Task<bool> HasRounds(int gameId, CancellationToken token = default);
+
+    /// <summary>
     /// Resolve a team's control token for the current refresh window
     /// </summary>
     public Task<KoHTokenModel> GetToken(Game game, int participationId, CancellationToken token = default);

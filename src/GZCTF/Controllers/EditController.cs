@@ -324,6 +324,9 @@ public class EditController(
             return NotFound(new RequestResponse(localizer[nameof(Resources.Program.Game_NotFound)],
                 StatusCodes.Status404NotFound));
 
+        if (model.KoHRefreshTicks != game.KoHRefreshTicks && await kohRepository.HasRounds(id, token))
+            return BadRequest(new RequestResponse(localizer[nameof(Resources.Program.KoH_RefreshTicksLocked)]));
+
         game.Update(model);
         await gameRepository.UpdateGame(game, token);
 

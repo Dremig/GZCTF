@@ -182,7 +182,7 @@ public class KoHReviewReproTests(GZCTFApplicationFactory factory, ITestOutputHel
         var putResp = await adminClient.PutAsJsonAsync(gameUrl, gameJson);
         var putBody = await putResp.Content.ReadAsStringAsync();
         output.WriteLine($"PUT {gameUrl} ({refreshKey}=4): {(int)putResp.StatusCode} {putBody}");
-        Assert.Equal(HttpStatusCode.OK, putResp.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, putResp.StatusCode);
 
         await using (var scope = factory.Services.CreateAsyncScope())
         {

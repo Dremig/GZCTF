@@ -20,6 +20,9 @@ public class KoHRepository(
         Context.GameChallenges.AnyAsync(c => c.GameId == gameId && c.IsEnabled &&
                                              c.Type == ChallengeType.KingOfTheHill, token);
 
+    public Task<bool> HasRounds(int gameId, CancellationToken token = default) =>
+        Context.KoHRounds.AnyAsync(r => r.GameId == gameId, token);
+
     public async Task<KoHTokenModel> GetToken(Game game, int participationId, CancellationToken token = default)
     {
         var latestRound = await Context.KoHRounds
