@@ -68,7 +68,7 @@ export const KoHScoreTimeLine: FC<KoHScoreTimeLineProps> = ({ gameId }) => {
       },
       yAxis: {
         type: 'value',
-        name: t('game.content.koh.hold_points'),
+        name: t('game.content.koh.total'),
         nameTextStyle: { color: labelColor, fontWeight: 'normal' },
         boundaryGap: [0, '10%'],
         axisLabel: { formatter: t('game.label.score_formatter'), color: labelColor },
@@ -115,7 +115,7 @@ export const KoHScoreTimeLine: FC<KoHScoreTimeLineProps> = ({ gameId }) => {
   return (
     <Stack gap={0}>
       <Text size="xs" c="dimmed" ta="right">
-        Classic
+        {timeline?.scope ?? 'KoH'}
       </Text>
       <EchartsContainer
         option={{ ...option, series }}

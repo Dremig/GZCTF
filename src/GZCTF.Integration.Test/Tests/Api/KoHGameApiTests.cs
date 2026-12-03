@@ -334,7 +334,7 @@ public class KoHGameApiTests(GZCTFApplicationFactory factory)
     }
 
     [Fact]
-    public async Task MixedClassicAndGameScores_ShareTheKoHTotalButNotTheTimeline()
+    public async Task MixedClassicAndGameScores_ShareTheKoHTotalAndTimeline()
     {
         var setup = await CreateSetup(KoHGameResultType.Score, KoHGameSettlement.RoundSum);
         using var client = CreateReporterClient(setup.ReporterToken);
@@ -390,8 +390,10 @@ public class KoHGameApiTests(GZCTFApplicationFactory factory)
             var timeline = await repository.GetTimeline(game);
             Assert.Equal(104m, board.Teams.Single(t => t.TeamId == setup.TeamOne).Total);
             Assert.Equal(2, board.Hills.Count);
-            Assert.Equal("Classic", timeline.Scope);
-            Assert.All(timeline.Teams, team => Assert.All(team.Items, point => Assert.Equal(1, point.Round)));
+            Assert.Equal("KoH", timeline.Scope);
+            var teamTimeline = timeline.Teams.Single(t => t.TeamId == setup.TeamOne);
+            Assert.Equal(104m, teamTimeline.Items.Single().Score);
+            Assert.Equal(1, teamTimeline.Items.Single().Round);
         }
     }
 

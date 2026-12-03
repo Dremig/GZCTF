@@ -332,7 +332,7 @@ public class KoHRepository(
             .ToDictionary(c => (c.Pid, c.ChallengeId));
 
         var gameCells = new Dictionary<(int Pid, int ChallengeId), decimal>();
-        var gameLastReports = new Dictionary<int, DateTimeOffset>();
+        var gameLastReports = new Dictionary<int, DateTimeOffset?>();
         var runHills = hills.Where(h => h.RunId is not null).ToDictionary(h => h.RunId!.Value, h => h.Id);
         if (runHills.Count > 0)
         {
@@ -452,18 +452,44 @@ public class KoHRepository(
         if (rounds.Count == 0)
             return result;
 
-        var hillIds = (await BoardHills(game.Id, token)).Where(h => h.KoHMode == KoHMode.Classic)
-            .Select(h => h.Id).ToList();
+        var hills = await BoardHills(game.Id, token);
+        var classicHillIds = hills.Where(h => h.KoHMode == KoHMode.Classic).Select(h => h.Id).ToList();
         var teams = await AcceptedTeams(game.Id, token);
 
         var deltas = (await Context.KoHControlResults
                 .Where(r => r.GameId == game.Id && r.ControllingParticipationId != null
-                                                && hillIds.Contains(r.ChallengeId)
+                                                && classicHillIds.Contains(r.ChallengeId)
                                                 && r.CheckedAt <= game.EndTimeUtc)
                 .GroupBy(r => new { Pid = r.ControllingParticipationId!.Value, r.RoundId })
                 .Select(g => new { g.Key.Pid, g.Key.RoundId, Delta = g.Sum(r => r.HoldCredit - r.Penalty) })
                 .ToListAsync(token))
             .ToDictionary(d => (d.Pid, d.RoundId), d => (decimal)d.Delta);
+
+        var gameDeltas = new Dictionary<(int Pid, int RoundId), decimal>();
+        var runHills = hills.Where(h => h.RunId is not null).ToDictionary(h => h.RunId!.Value, h => h.Id);
+        if (runHills.Count > 0)
+        {
+            var runIds = runHills.Keys.ToArray();
+            var reports = await Context.KoHGameReports.AsNoTracking()
+                .Where(r => runIds.Contains(r.RunId))
+                .Select(r => new { r.RunId, r.RoundId, r.Revision, r.AcceptedAt, r.ResultsJson })
+                .ToListAsync(token);
+
+            foreach (var report in reports.GroupBy(r => (r.RunId, r.RoundId))
+                         .Select(g => g.OrderByDescending(r => r.Revision).First()))
+            {
+                var roundIndex = rounds.FindIndex(r => r.EndsAt >= report.AcceptedAt);
+                if (roundIndex < 0)
+                    roundIndex = rounds.Count - 1;
+
+                var roundId = rounds[roundIndex].Id;
+                foreach (var scoredResult in DeserializeResults(report.ResultsJson))
+                {
+                    var key = (scoredResult.ParticipationId, roundId);
+                    gameDeltas[key] = checked(gameDeltas.GetValueOrDefault(key) + scoredResult.Points);
+                }
+            }
+        }
 
         var emitEvery = Math.Max(1, (int)Math.Ceiling(rounds.Count / (double)MaxTimelinePoints));
 
@@ -479,7 +505,8 @@ public class KoHRepository(
             decimal score = 0;
             for (var i = 0; i < rounds.Count; i++)
             {
-                score += deltas.GetValueOrDefault((team.Id, rounds[i].Id));
+                score += deltas.GetValueOrDefault((team.Id, rounds[i].Id)) +
+                         gameDeltas.GetValueOrDefault((team.Id, rounds[i].Id));
                 if (i % emitEvery == 0 || i == rounds.Count - 1)
                     timeline.Items.Add(new() { Round = rounds[i].Number, Time = rounds[i].EndsAt, Score = score });
             }
@@ -487,6 +514,7 @@ public class KoHRepository(
             result.Teams.Add(timeline);
         }
 
+        result.Scope = "KoH";
         return result;
     }
 

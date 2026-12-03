@@ -236,7 +236,7 @@ public class KoHAdminHillModel
 public partial class KoHTimelineModel
 {
     [Required]
-    public string Scope { get; set; } = "Classic";
+    public string Scope { get; set; } = "KoH";
 
     [Required]
     public List<KoHTeamTimeline> Teams { get; set; } = [];
